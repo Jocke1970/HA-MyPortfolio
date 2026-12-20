@@ -16,6 +16,8 @@ from uuid import UUID
 BASE = "https://revx.revolut.com"
 LIST_PATHS = ("/api/1.0/transactions", "/api/1.0/orders/historical")
 FIXED = {"/api/1.0/balances", *LIST_PATHS}
+DAY_MS = 86_400_000
+WINDOW_DAYS = 7
 DETAIL_PREFIXES = ("/api/1.0/transactions/", "/api/1.0/orders/fills/")
 
 
@@ -103,6 +105,45 @@ def pages(reader, path, start, end, max_pages):
     return rows, False
 
 
+def windows(start, end):
+    """Fixed bounded subranges, with shared boundary to avoid millisecond gaps."""
+    if type(start) is not int or type(end) is not int or not 0 <= start < end or end - start > 31 * DAY_MS:
+        raise ValueError("Invalid probe range")
+    while start < end:
+        stop = min(start + WINDOW_DAYS * DAY_MS, end)
+        yield start, stop
+        start = stop
+
+
+def windowed_pages(reader, path, start, end, max_pages):
+    ranges = list(windows(start, end))
+    rows, completed, processed = [], 0, 0
+    for i, (left, right) in enumerate(ranges, 1):
+        try:
+            page_rows, complete = pages(reader, path, left, right, max_pages)
+        except ProbeError as exc:
+            return rows, {"windows_total": len(ranges), "windows_checked": processed,
+                          "windows_complete": completed, "error": f"Window {i}: {exc}"}
+        rows.extend(page_rows)
+        processed += 1
+        completed += int(complete)
+    return rows, {"windows_total": len(ranges), "windows_checked": processed, "windows_complete": completed}
+
+
+def safe_counts(rows, field, known):
+    seen, counts = set(), {}
+    for row in rows:
+        identity = row.get("id") or row.get("venue_order_id")
+        if isinstance(identity, str):
+            if identity in seen:
+                continue
+            seen.add(identity)
+        value = row.get(field)
+        bucket = value if isinstance(value, str) and value in known else "other_or_missing"
+        counts[bucket] = counts.get(bucket, 0) + 1
+    return counts
+
+
 def summarize(rows, complete):
     # Counts and field names only; never identifiers, amount, balance or source account.
     keys = sorted({k for row in rows for k in row})
@@ -131,20 +172,31 @@ def main():
         print("Key setup failed; check key type, permissions and API key format.", file=sys.stderr)
         return 2
     end = int(time.time() * 1000)
-    start = end - args.days * 86400000
-    report = {"requested_days": args.days, "results": {}}
+    start = end - args.days * DAY_MS
+    report = {"requested_days": args.days, "window_days": WINDOW_DAYS, "results": {}}
+    stage = "balances"
     try:
         balances = reader.get("/api/1.0/balances")
         if not isinstance(balances, list) or any(not isinstance(row, dict) for row in balances):
             raise ProbeError("Unrecognized balance shape")
         report["results"]["balances"] = summarize(balances, True)
         for label, path in (("transactions", LIST_PATHS[0]), ("historical_orders", LIST_PATHS[1])):
-            rows, complete = pages(reader, path, start, end, args.max_pages)
-            report["results"][label] = summarize(rows, complete)
+            stage = label
+            rows, coverage = windowed_pages(reader, path, start, end, args.max_pages)
+            complete = coverage["windows_complete"] == coverage["windows_total"]
+            result = summarize(rows, complete)
+            result.update(coverage)
+            if label == "transactions":
+                result["type_counts"] = safe_counts(rows, "type", {"buy", "sell", "receive", "send", "stake", "un_stake", "reward", "deposit", "withdrawal", "transfer"})
+                result["status_counts"] = safe_counts(rows, "status", {"completed", "pending", "cancelled", "failed", "reverted"})
+            report["results"][label] = result
+            if "error" in coverage:
+                raise ProbeError(coverage["error"])
             prefix = DETAIL_PREFIXES[0 if label == "transactions" else 1]
             for row in rows:
                 identifier = row.get("id") or row.get("venue_order_id")
                 if isinstance(identifier, str) and allowed(prefix + identifier):
+                    stage = label + "_detail"
                     detail = reader.get(prefix + identifier)
                     info = {"fields": sorted(detail) if isinstance(detail, dict) else [], "response_type": type(detail).__name__}
                     if isinstance(detail, dict):
@@ -158,7 +210,7 @@ def main():
                     report["results"][label + "_detail"] = info
                     break
     except ProbeError as exc:
-        report["stopped"] = str(exc)
+        report["stopped"] = f"{stage}: {exc}"
     print(json.dumps(report, indent=2))
     return 1 if "stopped" in report else 0
 
