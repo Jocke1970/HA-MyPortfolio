@@ -25,5 +25,14 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  await card._manual();assert(!calls.some(x=>x[0]==="POST"));
  card._data.totals.USD={complete:false,value:null,priced_subtotal:null,priced_count:0,holding_count:1};card._render();
  assert.match(card.shadowRoot.innerHTML,/Värderat delbelopp/);
+ card._ppOpen=true;card._ppXml="<client/>";card._ppFilename="test.xml";
+ card._ppPreview={preview_token:"opaque",new_count:1,duplicate_count:0,skipped_accounts:1,accounts:[{}],securities:[],events:[]};
+ card._ppReviewed=false;card._render();
+ assert.match(card.shadowRoot.innerHTML,/data-act="ppcommit" disabled/);
+ await card._previewPP(true);assert(!calls.some(x=>x[0]==="POST"));
+ card._ppReviewed=true;card._hass.callApi=async(method,path,body)=>{calls.push([method,path,body]);return method==="POST"?{new_count:1,duplicate_count:0}:data;};
+ await card._previewPP(true);
+ assert(calls.some(x=>x[2]?.action==="pp_commit"&&x[2].data.preview_token==="opaque"));
+ assert.equal(card._ppXml,null);
  console.log("Frontend regression: currency, escaped content, chart, expansion, cooldown, missing valuation OK");
 })().catch(e=>{console.error(e);process.exitCode=1;});

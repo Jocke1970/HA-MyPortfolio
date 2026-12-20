@@ -10,6 +10,7 @@ from .providers.market_insights_bridge import snapshot
 from .reconciliation import compare_balances
 from .revolut_inbox import fee_diagnostics
 from .dashboard import build_dashboard, market_states
+from .pp_import import preview as pp_preview
 
 
 class PortfolioView(HomeAssistantView):
@@ -42,7 +43,7 @@ class PortfolioView(HomeAssistantView):
                 count = await hass.async_add_executor_job(ledger.snapshot)
                 inbox = await hass.async_add_executor_job(runtime.revx.inbox.summary)
                 data = build_dashboard(runtime.revx.balances, runtime.revx.status(), market_states(hass),
-                                       datetime.now(timezone.utc), inbox, count["event_count"])
+                                       datetime.now(timezone.utc), inbox, count["event_count"], count)
                 data["frontend_status"] = runtime.frontend_status
                 if view == "dashboard_status":
                     from collections import Counter
@@ -54,8 +55,10 @@ class PortfolioView(HomeAssistantView):
                             "valuation_complete":{c:t["complete"] for c,t in data["totals"].items()},
                             "performance_available":False, "journal_event_count":data["journal_event_count"]}
             elif view == "valuation_history":
+                journal = await hass.async_add_executor_job(ledger.snapshot)
+                scope = "combined" if any(a["id"].startswith("pp:") for a in journal["accounts"]) else "revolut_x"
                 data = await hass.async_add_executor_job(runtime.valuations.history,
-                    request.query.get("period","7D"), request.query.get("currency","SEK"), datetime.now(timezone.utc))
+                    request.query.get("period","7D"), request.query.get("currency","SEK"), datetime.now(timezone.utc), scope)
             elif view == "revolut_x_preview":
                 data = runtime.revx.preview_snapshot()
                 data["reconciliation"] = await hass.async_add_executor_job(
@@ -88,11 +91,31 @@ class PortfolioView(HomeAssistantView):
         hass, runtime = self._runtime(request)
         ledger = runtime.ledger
         try:
-            if request.content_type != "application/json" or request.content_length is None or request.content_length > 524288:
+            if request.content_type != "application/json" or request.content_length is None or request.content_length > 9*1024*1024:
                 raise InvalidJournal("Expected bounded JSON request")
             body = await request.json()
             if not isinstance(body, dict) or set(body) != {"action", "data"}:
                 raise InvalidJournal("Expected action and data")
+            if body["action"] in ("pp_preview","pp_commit"):
+                d=body["data"]
+                expected={"xml","timezone","mappings"} | ({"preview_token"} if body["action"]=="pp_commit" else set())
+                if not isinstance(d,dict) or set(d)!=expected or (body["action"]=="pp_commit" and not isinstance(d["preview_token"],str)):
+                    raise InvalidJournal("Invalid PP import request")
+                # Suggestions are exact ticker/currency matches, never automatic mappings.
+                states=market_states(hass)
+                if not isinstance(d["mappings"],dict):
+                    raise InvalidJournal("Invalid market mappings")
+                available_ids={s.attributes.get("instrument_id") for _,s in states if isinstance(s.attributes.get("instrument_id"),str)}
+                if any(not isinstance(v,str) or v not in available_ids for v in d["mappings"].values()):
+                    raise InvalidJournal("Mapping is not an existing MarketInsights instrument")
+                result=await hass.async_add_executor_job(pp_preview,ledger,d["xml"],d["timezone"],d["mappings"],d.get("preview_token"))
+                for sec in result["securities"]:
+                    sec["market_candidates"]=sorted({s.attributes["instrument_id"] for _,s in states
+                        if isinstance(s.attributes.get("instrument_id"),str) and s.attributes["instrument_id"].startswith("equity:")
+                        and s.attributes.get("symbol")==sec["symbol"] and s.attributes.get("unit_of_measurement")==sec["currency"]})
+                return self._response(result)
+            if request.content_length > 524288:
+                raise InvalidJournal("Expected bounded JSON request")
             if body["action"] == "revx_refresh_balance":
                 if body["data"] != {}:
                     raise InvalidJournal("Expected empty refresh data")

@@ -101,7 +101,8 @@ async def async_setup_entry(hass, entry):
     async def record_valuation():
         try:
             now = datetime.now(timezone.utc)
-            data = build_dashboard(revx.balances, revx.status(), market_states(hass), now, {}, 0)
+            journal = await hass.async_add_executor_job(ledger.snapshot)
+            data = build_dashboard(revx.balances, revx.status(), market_states(hass), now, {}, journal["event_count"], journal)
             await hass.async_add_executor_job(valuations.record, data)
         except (OSError, sqlite3.Error, ValueError, ArithmeticError):
             logging.getLogger(__name__).warning("My Portfolio valuation observation unavailable")

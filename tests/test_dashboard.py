@@ -1,3 +1,4 @@
+from decimal import Decimal
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from tempfile import TemporaryDirectory
@@ -78,3 +79,21 @@ class ResourceTest(unittest.IsolatedAsyncioTestCase):
         await ensure_resource(r)
         self.assertEqual(r.rows[1]["url"],CARD_URL)
         self.assertEqual(r.rows[0]["url"],"/other.js")
+
+class CombinedTest(unittest.TestCase):
+    def test_imported_separate_equity_and_cash(self):
+        journal={"accounts":[{"id":"pp:one","name":"Equity USD"}],"assets":[
+            {"id":"pp:security","name":"Example","symbol":"TEST","kind":"equity","market_id":"equity:XNAS:TEST"},
+            {"id":"cash:USD","name":"USD","symbol":"USD","kind":"cash"}],
+            "balances":[{"account":"pp:one","asset":"pp:security","amount":"2"},{"account":"pp:one","asset":"cash:USD","amount":"5"}]}
+        states=[state("crypto:bitcoin","100","SEK"),state("equity:XNAS:TEST","5","USD"),state("fx:USD:SEK","10","SEK")]
+        data=build_dashboard([balance("BTC","1")],{"balance_stale":False},states,NOW,{},3,journal)
+        self.assertEqual(data["scope"],"combined")
+        self.assertEqual(Decimal(data["totals"]["SEK"]["value"]),Decimal("250"))
+        self.assertEqual(len(data["holdings"]),3)
+        self.assertEqual({r["origin"] for r in data["holdings"]},{"pp","revx"})
+        with TemporaryDirectory() as tmp:
+            v=Valuations(tmp)
+            self.assertTrue(v.record(data))
+            self.assertEqual(v.history("ALL","SEK",NOW,"revolut_x")["points"],[])
+            self.assertEqual(len(v.history("ALL","SEK",NOW,"combined")["points"]),1)

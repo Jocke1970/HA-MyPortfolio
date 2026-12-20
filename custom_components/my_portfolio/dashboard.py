@@ -61,6 +61,8 @@ def quote(states, instrument, now):
     attrs = matching[0].attributes
     interval = number(attrs.get("interval_minutes"))
     age_limit = max(120, min(7200, float(interval)*120)) if interval and interval > 0 else 3600
+    if instrument.startswith(("equity:","fx:")) and q.get("session") == "closed":
+        age_limit = 7*86400  # explicit latest observed close, not a live quote
     q["status"] = "stale" if q["age_seconds"] > age_limit else "observed"
     usd = number(attrs.get("price_usd"))
     if instrument.startswith("crypto:") and usd is not None and usd > 0:
@@ -119,7 +121,7 @@ def score(states, instrument, now):
     return result
 
 
-def build_dashboard(balances, status, states, now, inbox, ledger_count):
+def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=None):
     rows = []
     with localcontext() as ctx:
         ctx.prec = 70
@@ -142,10 +144,34 @@ def build_dashboard(balances, status, states, now, inbox, ledger_count):
                 p = fx_rate(states,symbol,target,now) if kind=="cash" else price_for(states,q,target,now)
                 prices[target] = decimal_string(p)
                 values[target] = decimal_string(p*units) if p is not None else None
-            rows.append({"symbol":symbol,"name":name,"kind":kind,"instrument_id":instrument,
+            rows.append({"key":"revx:"+symbol,"account":"Revolut X","origin":"revx","symbol":symbol,"name":name,"kind":kind,"instrument_id":instrument,
                          "quantity":str(units),"available":b.get("available"),"reserved":b.get("reserved"),
                          "quote_status":q["status"],"quote_at":q.get("observed_at"),"quote_source":q.get("source"),
                          "prices":prices,"values":values,"analysis":score(states,instrument,now) if instrument else {}})
+        journal = journal or {}
+        pp_accounts = {a["id"]:a["name"] for a in journal.get("accounts",[]) if a["id"].startswith("pp:")}
+        catalog = {a["id"]:a for a in journal.get("assets",[])}
+        for b in journal.get("balances",[]):
+            if b["account"] not in pp_accounts or b["asset"] not in catalog:
+                continue
+            a = catalog[b["asset"]]
+            units = number(b["amount"])
+            if units is None or units == 0:
+                continue
+            symbol,kind,instrument = a["symbol"],a["kind"],a.get("market_id")
+            q = quote(states,instrument,now) if instrument else {"status":"cash" if kind=="cash" else "unmapped"}
+            prices,values={},{}
+            for target in CURRENCIES:
+                p = fx_rate(states,symbol,target,now) if kind=="cash" else price_for(states,q,target,now)
+                prices[target]=decimal_string(p)
+                values[target]=decimal_string(p*units) if p is not None else None
+            rows.append({"key":b["account"]+":"+b["asset"],"account":pp_accounts[b["account"]],"origin":"pp",
+                         "symbol":symbol,"name":a["name"],"kind":kind,"instrument_id":instrument,
+                         "quantity":str(units),"available":str(units) if kind=="cash" else None,"reserved":None,
+                         "quote_status":q["status"],"quote_at":q.get("observed_at"),"quote_session":q.get("session"),
+                         "quote_source":q.get("source"),"prices":prices,"values":values,
+                         "analysis":score(states,instrument,now) if instrument else {}})
+        scope = "combined" if pp_accounts else "revolut_x"
         totals = {}
         for target in CURRENCIES:
             known = [number(r["values"][target]) for r in rows if r["values"][target] is not None]
@@ -162,7 +188,7 @@ def build_dashboard(balances, status, states, now, inbox, ledger_count):
                 r.setdefault("allocation",{})[target] = (decimal_string(number(r["values"][target])/subtotal*100)
                    if complete and subtotal>0 and r["values"][target] is not None else None)
         rows.sort(key=lambda r:(number(r["values"]["SEK"]) is None,-(number(r["values"]["SEK"]) or 0),r["symbol"]))
-        return {"schema":1,"scope":"revolut_x","balances_available":balances is not None,
+        return {"schema":1,"scope":scope,"balances_available":balances is not None,
                 "balances_stale":status.get("balance_stale",True),"balance_as_of":status.get("last_balance_success"),
                 "valuation_as_of":now.isoformat(),"status":status,"holdings":rows,"totals":totals,
                 "inbox":inbox,"journal_event_count":ledger_count,"performance_available":False,
@@ -185,11 +211,11 @@ class Valuations:
             return False
         at=time_at(data["valuation_as_of"])
         bucket=int(at.timestamp())//900
-        payload={"totals":{c:t["value"] for c,t in data["totals"].items()}, "balance_as_of":data["balance_as_of"]}
+        payload={"scope":data["scope"],"totals":{c:t["value"] for c,t in data["totals"].items()}, "balance_as_of":data["balance_as_of"]}
         with closing(self.connect()) as db,db:
             return db.execute("INSERT OR IGNORE INTO observations VALUES (?,?,?)",(bucket,at.isoformat(),json.dumps(payload))).rowcount==1
 
-    def history(self,period,currency,now):
+    def history(self,period,currency,now,scope="revolut_x"):
         if period not in PERIODS or currency not in CURRENCIES:
             raise ValueError("Invalid period or currency")
         start=(now-timedelta(days=PERIODS[period]) if PERIODS[period] else
@@ -198,13 +224,13 @@ class Valuations:
             rows=list(db.execute("SELECT at,payload FROM observations WHERE bucket>=? ORDER BY bucket",
                     (int(start.timestamp())//900 if start else 0,)))
         points=[{"t":at,"v":p["totals"][currency],"balance_as_of":p["balance_as_of"]} for at,raw in rows
-                if (p:=json.loads(raw))["totals"][currency] is not None and (start is None or time_at(at)>=start)]
+                if (p:=json.loads(raw))["totals"][currency] is not None and p.get("scope","revolut_x")==scope and (start is None or time_at(at)>=start)]
         count=len(points)
         if count>800:
             points=points[::((count+798)//799)]
             at,raw=rows[-1]
             p=json.loads(raw)
-            if p["totals"][currency] is not None and points[-1]["t"]!=at:
+            if p.get("scope","revolut_x")==scope and p["totals"][currency] is not None and points[-1]["t"]!=at:
                 points.append({"t":at,"v":p["totals"][currency],"balance_as_of":p["balance_as_of"]})
         return {"points":points,"observations":count,"currency":currency,"period":period,
-                "basis":"observed_using_last_known_balances","performance_available":False}
+                "scope":scope,"basis":"observed_using_last_known_balances","performance_available":False}

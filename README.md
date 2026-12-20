@@ -2,9 +2,16 @@
 
 Independent Home Assistant portfolio manager, companion to MarketInsights. Actual transactions only; no simulated executions, trading or broker order interface.
 
-**Development status:** 2026.12.0b4 Premium dashboard on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+**Development status:** 2026.12.0b5 PP equity import on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
 
-## b4
+## b5
+- Private local Portfolio Performance XML v70 import: dedicated equity accounts, matched trade/cash cross-entries, deposits/withdrawals, same-currency fees/taxes, explicit PP timezone. Crypto/mixed accounts excluded. Unsupported cases and negative opening balances fail closed.
+- Preview runs the exact journal transaction then rolls it back; explicit review and matching preview token required for commit. Catalogs and events commit atomically; stable PP UUIDs protect reimport. Historical SEK FX is not inferred.
+- Responsive wider panel layout, equity/crypto/cash filters, combined current valuation of imported PP equity accounts plus live Revolut X balances; no crypto double count. Market identities are manually selected from exact existing MarketInsights candidates. Unknown mappings stay unpriced.
+- Stable resource URL without version parameter. Browser hard refresh after upgrade may be needed.
+- [b5 installation and acceptance guide](docs/b5-acceptance.md).
+
+## b4 (historical)
 - Bundled responsive Premium Lovelace card, Swedish/English, SEK/USD, storage-resource registration (manual fallback).
 - Actual Revolut X nonzero balances, current valuations only from verified MarketInsights identities and observed prices/FX, allocation, expandable native price charts, existing signals and scores where current. No additional market-provider requests.
 - Local quarter-hour valuation observations in a separate SQLite store. Uses last known balances; no synthetic history, no historical returns, no automatic accounting.

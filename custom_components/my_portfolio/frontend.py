@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 _LOGGER=logging.getLogger(__name__)
 CARD_PATH="/my_portfolio/my-portfolio-card.js"
-CARD_URL=CARD_PATH+"?v=2026.12.0b4"
+CARD_URL=CARD_PATH
 
 
 async def ensure_resource(resources):

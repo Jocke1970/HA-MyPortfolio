@@ -193,32 +193,60 @@ class Ledger:
 
     def append(self, rows):
         """Atomic batch; duplicates are skipped, ambiguous overlaps reject entire batch."""
-        if not isinstance(rows, list) or not 1 <= len(rows) <= 500:
-            raise InvalidJournal("Batch must contain 1–500 events")
-        events = [normalize_event(row) for row in rows]
-        result = []
+        events = self._normalize_batch(rows)
         with closing(self.connect()) as db, db, localcontext() as ctx:
             ctx.prec = 80
             db.execute("BEGIN IMMEDIATE")
-            for event in events:
-                payload = canonical(event)
-                event_id = digest([event[k] for k in ("source", "scope", "external_id")])
-                old = db.execute("SELECT payload FROM events WHERE id=?", (event_id,)).fetchone()
-                if old:
-                    if old[0] != payload:
-                        raise InvalidJournal("Conflicting external transaction identity")
-                    result.append({"id": event_id, "status": "duplicate"})
-                    continue
-                self._validate(db, event)
-                # Deliberately excludes source, external ID and FX evidence to detect overlap.
-                fp = digest([event["at"], event["kind"], event["reverses"],
-                             [{k: p[k] for k in ("account", "asset", "amount", "role")} for p in event["postings"]]])
-                if db.execute("SELECT 1 FROM events WHERE fingerprint=?", (fp,)).fetchone():
-                    raise InvalidJournal("Possible duplicate across sources; review required")
-                db.execute("INSERT INTO events VALUES (?,?,?,?,?,?,?,?)", (event_id, event["source"], event["scope"], event["external_id"], event["at"], fp, event["reverses"], payload))
-                db.executemany("INSERT INTO postings VALUES (?,?,?,?,?)",
-                               [(event_id, i, p["account"], p["asset"], p["amount"]) for i, p in enumerate(event["postings"])])
-                result.append({"id": event_id, "status": "inserted"})
+            return self._append_events(db, events)
+
+    @staticmethod
+    def _normalize_batch(rows):
+        if not isinstance(rows, list) or not 1 <= len(rows) <= 500:
+            raise InvalidJournal("Batch must contain 1–500 events")
+        return [normalize_event(row) for row in rows]
+
+    def import_batch(self, plan, *, preview=False):
+        """Use identical validation for preview and commit, including catalogs."""
+        accounts = [normalize_account(r) for r in plan["accounts"]]
+        assets = [normalize_asset(r) for r in plan["assets"]]
+        events = self._normalize_batch(plan["events"])
+        with closing(self.connect()) as db, db, localcontext() as ctx:
+            ctx.prec = 80
+            db.execute("BEGIN IMMEDIATE")
+            for table, rows in (("accounts",accounts),("assets",assets)):
+                for row in rows:
+                    payload = canonical(row)
+                    old = db.execute(f"SELECT payload FROM {table} WHERE id=?", (row["id"],)).fetchone()
+                    if old is not None and old[0] != payload:
+                        raise InvalidJournal("Catalog identity already exists with different metadata")
+                    if old is None:
+                        db.execute(f"INSERT INTO {table} VALUES (?,?)", (row["id"],payload))
+            result = self._append_events(db,events)
+            if preview:
+                db.rollback()
+            return result
+
+    def _append_events(self, db, events):
+        result = []
+        for event in events:
+            payload = canonical(event)
+            event_id = digest([event[k] for k in ("source", "scope", "external_id")])
+            old = db.execute("SELECT payload FROM events WHERE id=?", (event_id,)).fetchone()
+            if old:
+                if old[0] != payload:
+                    raise InvalidJournal("Conflicting external transaction identity")
+                result.append({"id": event_id, "status": "duplicate"})
+                continue
+            self._validate(db, event)
+            # Deliberately excludes source, external ID and FX evidence to detect overlap.
+            fp = digest([event["at"], event["kind"], event["reverses"],
+                         [{k: p[k] for k in ("account", "asset", "amount", "role")} for p in event["postings"]]])
+            if db.execute("SELECT 1 FROM events WHERE fingerprint=?", (fp,)).fetchone():
+                raise InvalidJournal("Possible duplicate across sources; review required")
+            db.execute("INSERT INTO events VALUES (?,?,?,?,?,?,?,?)", (event_id, event["source"], event["scope"], event["external_id"], event["at"], fp, event["reverses"], payload))
+            db.executemany("INSERT INTO postings VALUES (?,?,?,?,?)",
+                           [(event_id, i, p["account"], p["asset"], p["amount"]) for i, p in enumerate(event["postings"])])
+            result.append({"id": event_id, "status": "inserted"})
         return result
 
     @staticmethod

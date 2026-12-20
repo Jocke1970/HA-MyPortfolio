@@ -1,7 +1,7 @@
 /* HA-MyPortfolio Premium b4. No third-party scripts or client-side credentials. */
 (() => {
   "use strict";
-  const VERSION = "2026.12.0b4";
+  const VERSION = "2026.12.0b5";
   const PERIODS = ["24H","7D","30D","90D","YTD","1Y","ALL"];
   const ASSET_PERIODS = {"24H":24,"7D":168,"30D":720,"1Y":8760};
   const I18N = {
@@ -33,9 +33,11 @@
     constructor() {
       super(); this.attachShadow({mode:"open"}); this._period="7D"; this._assetPeriod="7D";
       this._currency="SEK"; this._expanded=null; this._showSmall=false; this._showAllocation=true; this._showTransactions=false;
+      this._filter="all"; this._ppOpen=false; this._ppXml=null; this._ppTimezone="Europe/Stockholm"; this._ppMappings={}; this._ppPreview=null; this._ppBusy=false; this._ppReviewed=false; this._ppMessage="";
       this._assetCharts=new Map(); this._request=0; this._historyRequest=0; this._loading=false;
       this._history=null; this._lastLoad=0; this._data=null; this._error=null; this._manualError=false;
       this.shadowRoot.addEventListener("click", e=>this._click(e));
+      this.shadowRoot.addEventListener("change",e=>this._change(e));
     }
     static getStubConfig(){return {type:"custom:my-portfolio-card"};}
     static getConfigElement(){return document.createElement("my-portfolio-card-editor");}
@@ -70,7 +72,7 @@
         if(n!==this._request||!this.isConnected)return;
         if(!data?.totals||!Array.isArray(data.holdings))throw Error("Invalid response");
         this._data=data; this._lastLoad=Date.now();
-        if(this._expanded&&!data.holdings.some(r=>r.symbol===this._expanded))this._expanded=null;
+        if(this._expanded&&!data.holdings.some(r=>(r.key||r.symbol)===this._expanded))this._expanded=null;
         this._loadHistory();
       }catch(e){if(n===this._request){this._error=this._t.error;this._data=null;}}
       finally{if(n===this._request){this._loading=false;this._render();}}
@@ -84,7 +86,7 @@
       }catch(e){if(n===this._historyRequest){this._history=null;this._render();}}
     }
     async _loadAsset(){
-      const r=this._data?.holdings.find(x=>x.symbol===this._expanded);
+      const r=this._data?.holdings.find(x=>(x.key||x.symbol)===this._expanded);
       if(!r?.instrument_id || !this._hass)return;
       const c=this._currency, p=this._assetPeriod, key=r.instrument_id+":"+c+":"+p;
       const old=this._assetCharts.get(key);
@@ -116,26 +118,66 @@
       if(action==="allocation")this._showAllocation=!this._showAllocation;
       if(action==="transactions")this._showTransactions=!this._showTransactions;
       if(action==="retry")this._load();
+      if(action==="filter"){this._filter=v;this._expanded=null;}
+      if(action==="pp")this._ppOpen=!this._ppOpen;
+      if(action==="pppreview")this._previewPP(false);
+      if(action==="ppcommit"&&this._ppReviewed)this._previewPP(true);
       if(action==="manual")this._manual();
       this._render();
+    }
+    async _change(e){
+      const el=e.target;
+      if(el.dataset.pp==="file"){
+        const f=el.files?.[0];this._ppPreview=null;this._ppReviewed=false;this._ppMappings={};this._ppMessage="";
+        if(!f||f.size>8*1024*1024){this._ppXml=null;this._ppMessage="Invalid file / för stor fil";this._render();return;}
+        this._ppXml=await f.text();this._ppFilename=f.name;this._render();
+      }else if(el.dataset.pp==="tz"){this._ppTimezone=el.value;this._ppPreview=null;this._ppReviewed=false;this._render();}
+      else if(el.dataset.pp==="map"){if(el.value)this._ppMappings[el.dataset.security]=el.value;else delete this._ppMappings[el.dataset.security];this._ppReviewed=false;this._ppPreview=null;await this._previewPP(false);}
+      else if(el.dataset.pp==="review"){this._ppReviewed=el.checked;this._render();}
+    }
+    async _previewPP(commit){
+      if(this._ppBusy||!this._ppXml||!this._hass||commit&&(!this._ppReviewed||!this._ppPreview))return;
+      this._ppBusy=true;this._ppMessage="";this._render();
+      try{
+        const data={xml:this._ppXml,timezone:this._ppTimezone,mappings:this._ppMappings};
+        if(commit)data.preview_token=this._ppPreview.preview_token;
+        const result=await this._hass.callApi("POST","my_portfolio",{action:commit?"pp_commit":"pp_preview",data});
+        if(commit){this._ppMessage=this._lang==="sv"?"Import klar: "+result.new_count+" nya, "+result.duplicate_count+" dubbletter.":"Import complete: "+result.new_count+" new, "+result.duplicate_count+" duplicates.";this._ppPreview=null;this._ppXml=null;this._ppReviewed=false;await this._load();}
+        else{this._ppPreview=result;this._ppReviewed=false;}
+      }catch(e){this._ppMessage=(this._lang==="sv"?"Import stoppad: ":"Import stopped: ")+(e?.body?.error||e?.message||"Invalid request");}
+      finally{this._ppBusy=false;this._render();}
+    }
+    _importPanel(){
+      const sv=this._lang==="sv",p=this._ppPreview,disabled=this._ppBusy?"disabled":"";
+      const summary=p?`<div class="metrics compact">${this._metric(sv?"Nya händelser":"New events",p.new_count)}${this._metric(sv?"Dubbletter":"Duplicates",p.duplicate_count)}${this._metric(sv?"Undantagna konton":"Skipped accounts",p.skipped_accounts)}${this._metric(sv?"Konton i import":"Accounts",p.accounts.length)}</div>
+      ${p.securities.map(a=>`<label class="import-label"><b>${esc(a.name)} · ${esc(a.symbol)}</b><small>${esc(a.isin)} · ${esc(a.currency)}</small><select data-pp="map" data-security="${esc(a.id)}" ${disabled}><option value="">${sv?"Ej kopplad – saknar värdering":"Unmapped – no valuation"}</option>${(a.market_candidates||[]).map(id=>`<option value="${esc(id)}" ${this._ppMappings[a.id]===id?"selected":""}>${esc(id)}</option>`).join("")}</select></label>`).join("")}
+      <div class="event-preview">${p.events.map(e=>`<div><b>${esc(e.kind)} · ${esc(this._date(e.at))}</b><small>${e.postings.map(x=>esc(x.amount+" "+(p.securities.find(a=>"pp:"+a.id===x.asset)?.symbol||x.asset.replace("cash:",""))+" ("+x.role+")")).join(" · ")}</small></div>`).join("")}</div>
+      <label class="import-label"><span><input type="checkbox" data-pp="review" ${this._ppReviewed?"checked":""}> ${sv?"Jag har kontrollerat konto, transaktioner, tidszon och eventuell dubbelimport.":"I reviewed the account, transactions, timezone and potential duplicate imports."}</span></label>
+      <button class="refresh" data-act="ppcommit" ${!this._ppReviewed||this._ppBusy?"disabled":""}>${sv?"Bokför granskad import":"Book reviewed import"}</button>`:"";
+      return `<div class="section"><button class="section-toggle" data-act="pp" aria-expanded="${this._ppOpen}">Portfolio Performance · ${sv?"Import":"Import"}<span>${this._ppOpen?"⌃":"⌄"}</span></button>
+      ${this._ppOpen?`<div class="import-panel"><p class="note">${sv?"Importerar separata aktiekonton och deras kontantflöden. Kryptokonton undantas. Historisk SEK-kurs saknas där den inte verifierats.":"Imports isolated equity accounts and their cash flows. Crypto accounts excluded. Historical SEK FX remains unverified."}</p>
+      <label class="import-label">XML<input type="file" accept=".xml,text/xml,application/xml" data-pp="file" ${disabled}></label><div class="note">${esc(this._ppXml?this._ppFilename:"")}</div>
+      <label class="import-label">${sv?"Tidszon i XML":"XML timezone"}<select data-pp="tz" ${disabled}><option value="Europe/Stockholm" ${this._ppTimezone==="Europe/Stockholm"?"selected":""}>Europe/Stockholm</option><option value="UTC" ${this._ppTimezone==="UTC"?"selected":""}>UTC</option></select></label>
+      <button class="refresh" data-act="pppreview" ${!this._ppXml||this._ppBusy?"disabled":""}>${sv?"Förhandsgranska":"Preview"}</button>
+      ${this._ppMessage?`<p class="note">${esc(this._ppMessage)}</p>`:""}${summary}</div>`:""}</div>`;
     }
     _chips(list,selected,action){return list.map(x=>`<button class="chip ${x===selected?"active":""}" data-act="${action}" data-value="${esc(x)}" aria-pressed="${x===selected}">${esc(x)}</button>`).join("");}
     _metric(label,value){return `<div class="metric"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;}
     _row(r,index){
-      const t=this._t,c=this._currency,open=this._expanded===r.symbol;
+      const t=this._t,c=this._currency,open=this._expanded===(r.key||r.symbol);
       const reason={missing:t.unpriced,unmapped:t.unmapped,ambiguous:t.ambiguous,stale:t.staleQuote}[r.quote_status]||(!numeric(r.prices[c])?t.missingFx:"");
       const a=r.analysis||{}, signal=["BUY","HOLD","SELL"].includes(a.signal)?a.signal:"";
       const pct=numeric(r.allocation[c])?this._amount(r.allocation[c],1)+"%":"—";
       const plot=this._assetCharts.get(r.instrument_id+":"+c+":"+this._assetPeriod);
       const chart=plot?.loading?"":graph(plot?.points,this._locale,c,this._assetPeriod==="1Y"?3*3600000:90*60000);
-      return `<div class="holding"><button class="holding-row" data-act="holding" data-value="${esc(r.symbol)}" aria-expanded="${open}">
+      return `<div class="holding"><button class="holding-row" data-act="holding" data-value="${esc(r.key||r.symbol)}" aria-expanded="${open}">
         <span class="coin" style="--coin:${PALETTE[index%PALETTE.length]}">${esc(SYM[r.symbol]||r.symbol.slice(0,3))}</span>
-        <span class="identity"><b>${esc(r.name)}</b><small>${esc(r.symbol)} · ${esc(this._amount(r.quantity,12))}</small></span>
+        <span class="identity"><b>${esc(r.name)}</b><small>${esc(r.symbol)} · ${esc(this._amount(r.quantity,12))}</small>${r.origin==="pp"?`<small>${esc(r.account||"PP")} · PP</small>`:""}</span>
         ${signal?`<span class="signal ${signal.toLowerCase()}">${signal}</span>`:""}
-        <span class="rowvalue"><b>${esc(this._money(r.values[c]))}</b><small>${esc(reason||pct)}</small></span><span class="chev">${open?"⌃":"⌄"}</span>
+        <span class="wideprice"><small>${esc(t.price)}</small><b>${esc(this._money(r.prices[c],true))}</b></span><span class="widescore"><small>${esc(t.score)} / ${esc(t.risk)}</small><b>${esc(numeric(a.market_score)?this._amount(a.market_score,1):"—")} / ${esc(numeric(a.risk_score)?this._amount(a.risk_score,1):"—")}</b></span><span class="rowvalue"><b>${esc(this._money(r.values[c]))}</b><small>${esc(reason||pct)}</small></span><span class="chev">${open?"⌃":"⌄"}</span>
       </button>${open?`<div class="holding-detail"><div class="metrics compact">
         ${this._metric(t.price,this._money(r.prices[c],true))}${this._metric(t.share,pct)}
-        ${this._metric(t.quantity,this._amount(r.quantity,18)+" "+r.symbol)}${this._metric(t.quote,r.quote_source||t.unavailable)}
+        ${this._metric(t.quantity,this._amount(r.quantity,18)+" "+r.symbol)}${this._metric(t.quote,(r.quote_source||t.unavailable)+(r.quote_at?" · "+this._date(r.quote_at):""))}
         ${this._metric(t.score,numeric(a.market_score)?this._amount(a.market_score,1):"—")}${this._metric(t.risk,numeric(a.risk_score)?this._amount(a.risk_score,1):"—")}
         </div>${r.instrument_id?`<div class="section-top"><b>${esc(t.marketHistory)}</b><div class="chips">${this._chips(Object.keys(ASSET_PERIODS),this._assetPeriod,"assetperiod")}</div></div>${chart||`<div class="empty">${esc(plot?.loading?t.loading:t.marketUnavailable)}</div>`}`:""}</div>`:""}</div>`;
     }
@@ -148,7 +190,7 @@
     _render(){
       const t=this._t,c=this._currency,d=this._data;
       const css=`<style>
-      :host{display:block;color:#e9f1fb;font-family:var(--primary-font-family,system-ui,sans-serif);--muted:#9aabbb;--green:#48dfa0}
+      :host{display:block;container-type:inline-size;color:#e9f1fb;font-family:var(--primary-font-family,system-ui,sans-serif);--muted:#9aabbb;--green:#48dfa0}
       *{box-sizing:border-box}ha-card{overflow:hidden;background:linear-gradient(145deg,#172535,#101a27 62%);color:#e9f1fb;border:1px solid #293d50;border-radius:20px;padding:17px}
       button{font:inherit;color:inherit;cursor:pointer;background:transparent;border:0}button:focus-visible{outline:2px solid #48dfa0;outline-offset:2px}button:disabled{opacity:.42;cursor:not-allowed}
       .header,.section-top,.holding-row,.footer{display:flex;align-items:center;gap:8px}.header{margin-bottom:16px}.header img{width:39px;height:39px;border-radius:10px}.header .title{flex:1;min-width:0}.title strong{font-size:17px;display:block}.title small,.scope,small,.muted{color:var(--muted);font-size:11px}
@@ -159,12 +201,15 @@
       .chart{margin:5px 0 8px}.chart svg{width:100%;height:130px;overflow:visible}.chart-labels{display:flex;justify-content:space-between;gap:6px;color:var(--muted);font-size:10px}.empty{padding:18px 8px;text-align:center;border-radius:10px;background:#142332;color:var(--muted);font-size:12px}
       .holding{border-bottom:1px solid #293d50}.holding:last-child{border-bottom:0}.holding-row{width:100%;padding:9px 0;text-align:left}.coin{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--coin) 22%,#142333);color:var(--coin);font-weight:800;font-size:15px}.identity{flex:1;min-width:0}.identity b,.rowvalue b{display:block;font-size:13px;overflow-wrap:anywhere}.identity small,.rowvalue small{display:block;line-height:1.35}.rowvalue{text-align:right;max-width:48%;font-variant-numeric:tabular-nums}.chev{color:var(--muted);font-size:15px}.holding-detail{background:#132231;border-radius:10px;padding:8px 10px;margin-bottom:8px}.signal{font-size:10px;font-weight:800;border-radius:5px;padding:4px 6px}.buy{background:#1f7450;color:white}.sell{background:#a63d4d;color:white}.hold{background:#516173;color:white}
       .allocation-bar{height:13px;display:flex;overflow:hidden;border-radius:7px;background:#233446;margin:12px 0}.allocation-bar span{height:100%}.allocation-list{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.allocation-list div{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px}.allocation-list i{height:8px;width:8px;border-radius:50%;flex:none}.allocation-list b{margin-left:auto}.footer{justify-content:space-between;font-size:11px;color:var(--muted);flex-wrap:wrap;margin-top:10px}.refresh{border-radius:8px;background:#26473f;padding:7px 10px;color:#bbf6d8;font-size:12px}.note{font-size:11px;color:var(--muted);line-height:1.4;margin:5px 0 0}.error{color:#ffb19a}.retry{background:#294359;padding:8px 12px;border-radius:8px;margin-top:8px}.small{width:100%;text-align:left;padding:9px 0;color:#aabed0;font-size:12px}.warning{color:#ffd694}
+      .wideprice,.widescore{display:none}.import-panel{padding-top:10px}.import-label{display:grid;gap:4px;margin:9px 0;font-size:12px}.import-label input[type=file],.import-label select{max-width:100%;background:#213449;color:#e9f1fb;padding:8px;border:1px solid #3a526a;border-radius:8px}.event-preview{max-height:260px;overflow:auto}.event-preview div{border-bottom:1px solid #293d50;padding:7px}.event-preview b,.event-preview small{display:block}
+      @container (min-width:700px){ha-card{padding:22px;max-width:1400px;margin:auto}.metrics:not(.compact){grid-template-columns:repeat(4,minmax(0,1fr))}.chart svg{height:220px}.holding-row{gap:16px}.wideprice,.widescore{display:block;text-align:right;flex:0 0 135px}.wideprice b,.widescore b{display:block;font-size:14px}.rowvalue{min-width:145px}.allocation-list{grid-template-columns:repeat(4,minmax(0,1fr))}.holding-detail .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.import-panel{max-width:850px}.chart-labels{font-size:12px}}
       @media(max-width:400px){ha-card{padding:12px}.chip{padding:4px 6px;font-size:11px}.header img{width:34px;height:34px}.chart svg{height:112px}.rowvalue b{font-size:12px}.signal{font-size:9px;padding:3px 4px}.holding-row{gap:5px}}
       </style>`;
-      const header=`<div class="header"><img src="/my_portfolio/brand.png" alt=""><div class="title"><strong>My Portfolio</strong><small>${esc(t.scope)}</small></div><div class="chips">${this._chips(["SEK","USD"],c,"currency")}</div></div>`;
+      const header=`<div class="header"><img src="/my_portfolio/brand.png" alt=""><div class="title"><strong>My Portfolio</strong><small>${esc(d?.scope==="combined"?(this._lang==="sv"?"Aktier · Revolut X":"Equities · Revolut X"):t.scope)}</small></div><div class="chips">${this._chips(["SEK","USD"],c,"currency")}</div></div>`;
       if(!d){this.shadowRoot.innerHTML=css+`<ha-card>${header}<div class="empty ${this._error?"error":""}">${esc(this._error||t.loading)}${this._error?`<br><button class="retry" data-act="retry">${esc(t.retry)}</button>`:""}</div></ha-card>`;return;}
       const total=d.totals[c],s=d.status||{}, rows=[...d.holdings].sort((a,b)=>(numeric(b.values[c])?Number(b.values[c]):-Infinity)-(numeric(a.values[c])?Number(a.values[c]):-Infinity));
-      const small=rows.filter(r=>numeric(r.allocation[c])&&Number(r.allocation[c])<2),main=rows.filter(r=>!small.includes(r));
+      const visible=rows.filter(r=>this._filter==="all"||r.kind===this._filter);
+      const small=visible.filter(r=>numeric(r.allocation[c])&&Number(r.allocation[c])<2),main=visible.filter(r=>!small.includes(r));
       const chart=graph(this._history?.points,this._locale,c,45*60000);
       const status=!s.revx_enabled?t.inactive:d.balances_stale?t.stale:t.fresh;
       const value=total.complete?total.value:total.priced_subtotal;
@@ -177,12 +222,12 @@
         <div class="note">${esc(t.next)}: ${esc(s.manual_balance_available?t.ready:this._date(s.next_manual_balance_poll))}</div>${this._manualError?`<div class="note error">${esc(t.manualFail)}</div>`:""}
         <div class="section"><div class="section-top"><b>${esc(t.history)}</b><div class="chips">${this._chips(PERIODS,this._period,"period")}</div></div>
         ${chart||`<div class="empty">${esc(t.waiting)}</div>`}<p class="note">${esc(t.historyNote)}</p></div>
-        <div class="section"><div class="section-top"><b>${esc(t.holdings)} · ${rows.length}</b><span class="muted">${esc(t.value)}</span></div>
-        ${rows.length?main.map(r=>this._row(r,rows.indexOf(r))).join(""):`<div class="empty">${esc(d.balances_available?t.noHoldings:t.noBalance)}</div>`}
+        <div class="section"><div class="section-top"><b>${esc(t.holdings)} · ${visible.length}</b><div class="chips">${["all","equity","crypto","cash"].map(k=>`<button class="chip ${this._filter===k?"active":""}" data-act="filter" data-value="${k}">${esc((this._lang==="sv"?{all:"Alla",equity:"Aktier",crypto:"Krypto",cash:"Kontanter"}:{all:"All",equity:"Equity",crypto:"Crypto",cash:"Cash"})[k])}</button>`).join("")}</div></div>
+        ${visible.length?main.map(r=>this._row(r,rows.indexOf(r))).join(""):`<div class="empty">${esc(d.balances_available?t.noHoldings:t.noBalance)}</div>`}
         ${small.length?`<button class="small" data-act="small" aria-expanded="${this._showSmall}">${this._showSmall?"⌃":"⌄"} ${esc(t.small)} (${small.length})</button>${this._showSmall?small.map(r=>this._row(r,rows.indexOf(r))).join(""):""}`:""}</div>
         <div class="section"><button class="section-toggle" data-act="allocation" aria-expanded="${this._showAllocation}">${esc(t.allocation)}<span>${this._showAllocation?"⌃":"⌄"}</span></button>${this._showAllocation?this._allocation(rows,total):""}</div>
         <div class="section"><button class="section-toggle" data-act="transactions" aria-expanded="${this._showTransactions}">${esc(t.transactions)} · ${esc(d.inbox.unique_transactions??0)}<span>${this._showTransactions?"⌃":"⌄"}</span></button>
-        ${this._showTransactions?`<div class="metrics compact">${this._metric(t.observed,d.inbox.unique_transactions??0)}${this._metric(t.booked,d.journal_event_count??0)}${this._metric(t.revisions,d.inbox.references_with_revisions??0)}</div><p class="note">${esc(t.notBooked)}</p>`:""}</div></ha-card>`;
+        ${this._showTransactions?`<div class="metrics compact">${this._metric(t.observed,d.inbox.unique_transactions??0)}${this._metric(t.booked,d.journal_event_count??0)}${this._metric(t.revisions,d.inbox.references_with_revisions??0)}</div><p class="note">${esc(t.notBooked)}</p>`:""}</div>${this._importPanel()}</ha-card>`;
     }
   }
   class MyPortfolioCardEditor extends HTMLElement {
