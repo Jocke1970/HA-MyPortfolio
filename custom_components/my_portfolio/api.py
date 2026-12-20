@@ -8,6 +8,7 @@ from .const import DOMAIN
 from .ledger import InvalidJournal
 from .providers.market_insights_bridge import snapshot
 from .reconciliation import compare_balances
+from .revolut_inbox import fee_diagnostics
 
 
 class PortfolioView(HomeAssistantView):
@@ -40,6 +41,15 @@ class PortfolioView(HomeAssistantView):
                 data = runtime.revx.preview_snapshot()
                 data["reconciliation"] = await hass.async_add_executor_job(
                     compare_balances, ledger, ledger.path.parent, data["balances"], data["status"]["balance_stale"])
+            elif view == "revolut_x_inbox":
+                data = await hass.async_add_executor_job(runtime.revx.inbox.summary)
+            elif view == "revolut_x_inbox_evidence":
+                data = await hass.async_add_executor_job(lambda: runtime.revx.inbox.page(
+                    limit=int(request.query.get("limit", 100)), offset=int(request.query.get("offset", 0))))
+            elif view == "revolut_x_fee_diagnostics":
+                data = fee_diagnostics(runtime.revx.balances, runtime.revx.preview)
+                status = runtime.revx.status()
+                data.update({k: status.get(k) for k in ("balance_stale", "history_stale", "last_balance_success", "last_history_success")})
             elif view == "history":
                 data = await hass.async_add_executor_job(
                     lambda: ledger.history(limit=int(request.query.get("limit", 100)),
@@ -64,6 +74,11 @@ class PortfolioView(HomeAssistantView):
             body = await request.json()
             if not isinstance(body, dict) or set(body) != {"action", "data"}:
                 raise InvalidJournal("Expected action and data")
+            if body["action"] == "revx_refresh_balance":
+                if body["data"] != {}:
+                    raise InvalidJournal("Expected empty refresh data")
+                started = await runtime.manual_refresh()
+                return self._response({"started": started, "status": runtime.revx.status()}, 200 if started else 409)
             handlers = {"add_account": ledger.add_account, "add_asset": ledger.add_asset, "append": ledger.append}
             if body["action"] not in handlers:
                 raise InvalidJournal("Unknown action")

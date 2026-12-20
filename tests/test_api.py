@@ -82,3 +82,32 @@ class ApiTest(unittest.TestCase):
             req.query = {"view": view}
             with self.assertRaises(web.HTTPForbidden):
                 asyncio.run(PortfolioView().get(req))
+
+
+    def test_manual_balance_api_only_admin_and_cooldown(self):
+        for started in (True, False):
+            req = Request(admin=True, body={"action":"revx_refresh_balance","data":{}})
+            runtime = req.app["hass"].config_entries.async_entries(None)[0].runtime_data
+            async def refresh():
+                return started
+            runtime.manual_refresh = refresh
+            resp = asyncio.run(PortfolioView().post(req))
+            self.assertEqual(resp.status, 200 if started else 409)
+            self.assertEqual(json.loads(resp.text)["started"], started)
+        req = Request(admin=True, body={"action":"revx_refresh_balance","data":{"force":True}})
+        self.assertEqual(asyncio.run(PortfolioView().post(req)).status, 400)
+        with self.assertRaises(web.HTTPForbidden):
+            asyncio.run(PortfolioView().post(Request(admin=False, body={"action":"revx_refresh_balance","data":{}})))
+
+    def test_inbox_and_fee_diagnostics_admin(self):
+        for view in ("revolut_x_inbox", "revolut_x_fee_diagnostics", "revolut_x_inbox_evidence"):
+            req = Request(admin=True)
+            req.query = {"view":view}
+            rt = req.app["hass"].config_entries.async_entries(None)[0].runtime_data
+            rt.revx.inbox = SimpleNamespace(summary=lambda: {"unique_transactions":4}, page=lambda **kwargs: [])
+            rt.revx.balances = rt.revx.preview = None
+            self.assertEqual(asyncio.run(PortfolioView().get(req)).status, 200)
+            req = Request(admin=False)
+            req.query = {"view":view}
+            with self.assertRaises(web.HTTPForbidden):
+                asyncio.run(PortfolioView().get(req))

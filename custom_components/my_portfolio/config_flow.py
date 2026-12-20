@@ -36,7 +36,6 @@ class MyPortfolioOptionsFlow(config_entries.OptionsFlow):
         defaults = normalized_options(self.config_entry.options)
         schema = vol.Schema({
             vol.Required("revx_enabled", default=defaults["revx_enabled"]): bool,
-            vol.Required("revx_poll_minutes", default=defaults["revx_poll_minutes"]): vol.All(int, vol.Range(min=15, max=120)),
             vol.Required("revx_history_days", default=defaults["revx_history_days"]): vol.All(int, vol.Range(min=1, max=31)),
         })
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

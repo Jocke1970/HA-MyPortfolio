@@ -207,7 +207,7 @@ class SyncTest(IsolatedAsyncioTestCase):
 
     def sync(self, enabled=True, initial=None):
         return RevolutSync({"revx_enabled":enabled}, initial or {}, self.store,
-                           self.executor, self.factory, now_ms=lambda: END, monotonic=lambda: self.mono)
+                           self.executor, self.factory, now_ms=lambda: END + int((self.mono - 100)*1000), monotonic=lambda: self.mono)
 
     async def test_disabled_no_calls(self):
         sync = self.sync(False)
@@ -223,10 +223,10 @@ class SyncTest(IsolatedAsyncioTestCase):
         calls = len(self.reader.calls)
         self.assertFalse(await sync.poll())
         self.assertEqual(len(self.reader.calls), calls)
-        self.mono += 900
+        self.mono += 21600
         await sync.poll()
         self.assertEqual(len(self.reader.calls), calls + 1)
-        self.mono += 2700
+        self.mono += 21600
         await sync.poll()
         self.assertEqual(len(self.reader.calls), calls * 2 + 1)
         prior, ok = self.store.read()
@@ -240,12 +240,14 @@ class SyncTest(IsolatedAsyncioTestCase):
         self.assertFalse(restarted.status()["balances_available_in_memory"])
         self.assertTrue(restarted.status()["balance_stale"])
         self.assertEqual(restarted.status()["last_history_success"], prior["last_history_success"])
+        self.assertFalse(await restarted.poll())
+        self.assertFalse(await restarted.poll(manual=True))
 
     async def test_auth_failure_preserves_cache_and_blocks(self):
         sync = self.sync()
         await sync.poll()
         before = sync.balances
-        self.mono += 900
+        self.mono += 21600
         self.reader.failure = RevxError("http_error", 403)
         await sync.poll()
         self.assertEqual(sync.balances, before)
@@ -274,3 +276,55 @@ class SyncTest(IsolatedAsyncioTestCase):
         self.assertFalse(await sync.poll())
         release.set()
         await task
+
+    async def test_manual_balance_only_cooldown_survives_reload(self):
+        sync = self.sync()
+        await sync.poll()
+        calls = len(self.reader.calls)
+        self.mono += 3599
+        self.assertFalse(await sync.poll(manual=True))
+        self.mono += 1
+        self.assertTrue(await sync.poll(manual=True))
+        self.assertEqual(len(self.reader.calls), calls + 1)
+        prior, _ = self.store.read()
+        restarted = self.sync(initial=prior)
+        self.assertFalse(await restarted.poll(manual=True))
+        self.mono += 39600
+        # History is independently due even if manual balance updated recently.
+        await restarted.poll(manual=True)
+        calls = len(self.reader.calls)
+        await restarted.poll()
+        self.assertEqual(len(self.reader.calls), calls + 6)
+
+    async def test_attempt_saved_before_network_and_no_call_if_disk_fails(self):
+        async def factory():
+            prior, ok = self.store.read()
+            self.assertTrue(ok)
+            self.assertIn("last_balance_attempt", prior)
+            self.assertEqual(prior["schedule_version"], 3)
+            return self.reader
+        sync = RevolutSync({"revx_enabled":True}, {}, self.store, self.executor, factory, now_ms=lambda: END)
+        self.assertTrue(await sync.poll())
+        calls = len(self.reader.calls)
+        def fail(_):
+            raise OSError("disk unavailable")
+        self.store.write = fail
+        sync = self.sync()
+        self.assertFalse(await sync.poll())
+        self.assertEqual(len(self.reader.calls), calls)
+
+    async def test_b2_options_migrate_and_inbox_restores(self):
+        from custom_components.my_portfolio.revolut_inbox import Inbox
+        inbox = Inbox(self.tmp.name)
+        sync = RevolutSync({"revx_enabled":True,"revx_poll_minutes":15}, {}, self.store,
+                           self.executor, self.factory, now_ms=lambda: END, inbox=inbox)
+        await sync.poll()
+        prior, _ = self.store.read()
+        restored = RevolutSync({"revx_enabled":True,"revx_poll_minutes":15}, prior, self.store,
+                               self.executor, self.factory, now_ms=lambda: END, inbox=inbox, cached=inbox.load())
+        self.assertEqual(restored.status()["revx_poll_minutes"], 360)
+        self.assertEqual(restored.status()["history_poll_minutes"], 720)
+        self.assertFalse(restored.status()["balance_stale"])
+        self.assertTrue(restored.status()["history_available_in_memory"])
+        self.assertEqual(inbox.summary()["unique_transactions"], 1)
+        self.assertFalse(await restored.poll())

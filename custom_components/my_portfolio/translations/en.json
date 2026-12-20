@@ -14,16 +14,22 @@
     "step": {
       "init": {
         "title": "Revolut X (read-only)",
-        "description": "Enable after placing revx-api.key and revx-private.pem in the private My Portfolio data directory. No orders or automatic journal entries. History is refreshed at most hourly.",
+        "description": "Balances refresh every six hours and history every twelve. Manual balance refresh after at least one hour. Evidence is stored in a separate inbox, not booked to the journal.",
         "data": {
           "revx_enabled": "Enable read-only sync",
-          "revx_poll_minutes": "Balance polling interval (minutes)",
           "revx_history_days": "History days (1–31)"
         }
       }
     },
     "error": {
       "invalid_settings": "Invalid settings."
+    }
+  },
+  "entity": {
+    "button": {
+      "revolut_x_refresh": {
+        "name": "Refresh Revolut X balance"
+      }
     }
   }
 }

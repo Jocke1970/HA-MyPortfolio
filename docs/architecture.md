@@ -21,3 +21,11 @@ b1 journal and proof-of-concept; b2 optional read-only Revolut X balance/transac
 - Credentials in 0600 local files outside config entry; explicit opt-in via options. Metadata-only atomic status file, no raw responses or financial preview persisted. Cached preview and balances are private admin-only and explicitly stale/unavailable on errors or restart.
 - Balance polling configurable (15–120 min); history at most hourly with requested range 1–31 days. No retries; authorization failures block until reload. No journal modifications.
 - Explicit optional balance comparison with one selected ledger account and mapped assets; no inferred mappings, no automatic corrections. No automatic import, cost-basis calculation or capital-flow classification in b2.
+
+
+## b3 Revolut X evidence staging
+- Fixed 360-minute balance/720-minute history periods, plus manual balance-only poll at least 60 minutes after any balance attempt. A manual balance attempt resets the automatic balance timer, not the history timer. Local one-minute scheduler checks due times. Persist reservations before network; no retry on failed poll. HTTP authorization failure blocks until reload; the persisted interval still applies.
+- One-time upgrade bootstrap because b2 cached no financial observations persistently. Thereafter attempt timestamps survive restart/reload, including failed attempts. Cached snapshots remain available with explicit stale flags; disable sync stops new requests and marks cached data stale.
+- Separate private revx_inbox.sqlite3 retains normalized observations per hashed provider reference and evidence fingerprint, plus latest balance/history snapshots. Identical repeated observations ignored; changed evidence retained as revisions (not extra transactions). No claim that distinct provider IDs with equivalent economics are duplicates.
+- No journal writes from the bridge. Observed cross-account buys (ordinary Revolut to Revolut X) cannot be represented as a same-account buy without verified funding/transfer evidence. Fee diagnostic compares list/detail and current balance hypotheses, not a basis for automatic accounting. Ledger booking, historical SEK FX and validated mappings remain next gate.
+- No secrets or private information in repository. Include all local DB files in protected HA backups, not Git.

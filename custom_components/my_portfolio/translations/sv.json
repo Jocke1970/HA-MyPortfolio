@@ -14,16 +14,22 @@
     "step": {
       "init": {
         "title": "Revolut X (skrivskyddad)",
-        "description": "Aktivera efter att revx-api.key och revx-private.pem sparats i My Portfolios privata datakatalog. Ingen handel eller automatisk bokföring. Historik hämtas tidigast varje timme.",
+        "description": "Saldon hämtas var sjätte timme och historik var tolfte. Manuell saldoavläsning tidigast efter en timme. Data sparas i en separat importkö, inte i transaktionsboken.",
         "data": {
           "revx_enabled": "Aktivera skrivskyddad synk",
-          "revx_poll_minutes": "Intervall för saldon (minuter)",
           "revx_history_days": "Antal historikdagar (1–31)"
         }
       }
     },
     "error": {
       "invalid_settings": "Ogiltiga inställningar."
+    }
+  },
+  "entity": {
+    "button": {
+      "revolut_x_refresh": {
+        "name": "Uppdatera Revolut X-saldo"
+      }
     }
   }
 }
