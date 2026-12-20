@@ -1,1 +1,29 @@
-{"config":{"step":{"user":{"title":"My Portfolio","description":"Skapa en privat lokal transaktionsbok. Ingen mäklaranslutning eller handel."}},"abort":{"already_configured":"My Portfolio är redan konfigurerad."}}}
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "My Portfolio",
+        "description": "Skapa en privat lokal transaktionsbok. Ingen mäklaranslutning eller handel."
+      }
+    },
+    "abort": {
+      "already_configured": "My Portfolio är redan konfigurerad."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Revolut X (skrivskyddad)",
+        "description": "Aktivera efter att revx-api.key och revx-private.pem sparats i My Portfolios privata datakatalog. Ingen handel eller automatisk bokföring. Historik hämtas tidigast varje timme.",
+        "data": {
+          "revx_enabled": "Aktivera skrivskyddad synk",
+          "revx_poll_minutes": "Intervall för saldon (minuter)",
+          "revx_history_days": "Antal historikdagar (1–31)"
+        }
+      }
+    },
+    "error": {
+      "invalid_settings": "Ogiltiga inställningar."
+    }
+  }
+}

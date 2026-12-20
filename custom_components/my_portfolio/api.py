@@ -7,6 +7,7 @@ from homeassistant.components.http import HomeAssistantView
 from .const import DOMAIN
 from .ledger import InvalidJournal
 from .providers.market_insights_bridge import snapshot
+from .reconciliation import compare_balances
 
 
 class PortfolioView(HomeAssistantView):
@@ -14,7 +15,7 @@ class PortfolioView(HomeAssistantView):
     name = "api:my_portfolio"
     requires_auth = True
 
-    def _ledger(self, request):
+    def _runtime(self, request):
         user = request.get("hass_user")
         if user is None or not user.is_admin:
             raise web.HTTPForbidden()
@@ -29,13 +30,21 @@ class PortfolioView(HomeAssistantView):
         return web.json_response(data, status=status, headers={"Cache-Control": "no-store"})
 
     async def get(self, request):
-        hass, ledger = self._ledger(request)
+        hass, runtime = self._runtime(request)
+        ledger = runtime.ledger
         try:
-            if request.query.get("view") == "history":
+            view = request.query.get("view", "overview")
+            if view == "revolut_x_status":
+                data = runtime.revx.status()
+            elif view == "revolut_x_preview":
+                data = runtime.revx.preview_snapshot()
+                data["reconciliation"] = await hass.async_add_executor_job(
+                    compare_balances, ledger, ledger.path.parent, data["balances"], data["status"]["balance_stale"])
+            elif view == "history":
                 data = await hass.async_add_executor_job(
                     lambda: ledger.history(limit=int(request.query.get("limit", 100)),
                                            offset=int(request.query.get("offset", 0))))
-            elif request.query.get("view", "overview") == "overview":
+            elif view == "overview":
                 data = await hass.async_add_executor_job(ledger.snapshot)
                 data["market_quotes"] = snapshot(hass, [a["market_id"] for a in data["assets"] if a["market_id"]], datetime.now(timezone.utc))
             else:
@@ -47,7 +56,8 @@ class PortfolioView(HomeAssistantView):
         return self._response(data)
 
     async def post(self, request):
-        hass, ledger = self._ledger(request)
+        hass, runtime = self._runtime(request)
+        ledger = runtime.ledger
         try:
             if request.content_type != "application/json" or request.content_length is None or request.content_length > 524288:
                 raise InvalidJournal("Expected bounded JSON request")

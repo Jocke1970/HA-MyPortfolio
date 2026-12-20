@@ -14,4 +14,10 @@
 - Release gates: dev CI; separate beta release after explicit promotion; runtime checks on HA OS; stable only after approval. No changes to HA-MarketInsights.
 
 ## Roadmap
-b1 journal and proof-of-concept; b2 Premium dashboard and reliable valuation; b3 PP import and reconciliation; b4 performance and real historical snapshots; b5 risk/allocation; broker sync advanced if probe succeeds; later PP export and verified fundamentals. Versions are provisional.
+b1 journal and proof-of-concept; b2 optional read-only Revolut X balance/transaction preview; b3 verified automated import with explicit account and asset mappings; b4 Premium dashboard and reliable valuation; b5 PP import; b6 performance and real historical snapshots; b7+ risk/allocation; later PP export and verified fundamentals. Versions are provisional.
+
+## b2 Revolut X
+- Source: verified REST account balances and transaction list/detail, no provider-side writes. Weekly windows, bounded cursors and detail cap. Deduplicate identical provider IDs in memory; conflicting same-ID snapshots fail closed.
+- Credentials in 0600 local files outside config entry; explicit opt-in via options. Metadata-only atomic status file, no raw responses or financial preview persisted. Cached preview and balances are private admin-only and explicitly stale/unavailable on errors or restart.
+- Balance polling configurable (15–120 min); history at most hourly with requested range 1–31 days. No retries; authorization failures block until reload. No journal modifications.
+- Explicit optional balance comparison with one selected ledger account and mapped assets; no inferred mappings, no automatic corrections. No automatic import, cost-basis calculation or capital-flow classification in b2.

@@ -3,6 +3,8 @@ import asyncio
 import importlib
 import json
 from types import ModuleType, SimpleNamespace
+from pathlib import Path
+import tempfile
 import sys
 import unittest
 from unittest.mock import patch
@@ -24,9 +26,11 @@ class Request(dict):
 
     def __init__(self, *, admin, loaded=True, body=None):
         super().__init__(hass_user=SimpleNamespace(is_admin=admin))
-        self.ledger = SimpleNamespace(append=lambda data: [{"status": "inserted"}],
+        self.ledger = SimpleNamespace(path=Path(tempfile.gettempdir()) / "nonexistent_my_portfolio_test_mapping_dir" / "ledger.sqlite3", append=lambda data: [{"status": "inserted"}],
                                       history=lambda **kwargs: [])
-        entry = SimpleNamespace(state=SimpleNamespace(value="loaded" if loaded else "not_loaded"), runtime_data=self.ledger)
+        entry = SimpleNamespace(state=SimpleNamespace(value="loaded" if loaded else "not_loaded"), runtime_data=SimpleNamespace(ledger=self.ledger, revx=SimpleNamespace(
+                                              status=lambda: {"mode":"read_only_preview"},
+                                              preview_snapshot=lambda: {"booked":False, "balances":None, "status":{"balance_stale":True}})))
 
         async def execute(fn, *args):
             return fn(*args)
@@ -64,3 +68,17 @@ class ApiTest(unittest.TestCase):
         req.content_length = 524289
         response = asyncio.run(PortfolioView().post(req))
         self.assertEqual(response.status, 400)
+
+    def test_private_status_and_preview(self):
+        for view, expected in (("revolut_x_status", {"mode":"read_only_preview"}),
+                               ("revolut_x_preview", {"booked":False, "balances":None, "status":{"balance_stale":True}, "reconciliation":{"status":"not_configured","rows":[]}})):
+            req = Request(admin=True)
+            req.query = {"view": view}
+            response = asyncio.run(PortfolioView().get(req))
+            self.assertEqual(response.status, 200)
+            self.assertEqual(json.loads(response.text), expected)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            req = Request(admin=False)
+            req.query = {"view": view}
+            with self.assertRaises(web.HTTPForbidden):
+                asyncio.run(PortfolioView().get(req))

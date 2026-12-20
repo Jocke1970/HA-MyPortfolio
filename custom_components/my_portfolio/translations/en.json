@@ -1,1 +1,29 @@
-{"config":{"step":{"user":{"title":"My Portfolio","description":"Create a private local journal. No broker connection or trading."}},"abort":{"already_configured":"My Portfolio is already configured."}}}
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "My Portfolio",
+        "description": "Create a private local journal. No broker connection or trading."
+      }
+    },
+    "abort": {
+      "already_configured": "My Portfolio is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Revolut X (read-only)",
+        "description": "Enable after placing revx-api.key and revx-private.pem in the private My Portfolio data directory. No orders or automatic journal entries. History is refreshed at most hourly.",
+        "data": {
+          "revx_enabled": "Enable read-only sync",
+          "revx_poll_minutes": "Balance polling interval (minutes)",
+          "revx_history_days": "History days (1–31)"
+        }
+      }
+    },
+    "error": {
+      "invalid_settings": "Invalid settings."
+    }
+  }
+}
