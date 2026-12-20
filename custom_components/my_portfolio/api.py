@@ -9,6 +9,7 @@ from .ledger import InvalidJournal
 from .providers.market_insights_bridge import snapshot
 from .reconciliation import compare_balances
 from .revolut_inbox import fee_diagnostics
+from .dashboard import build_dashboard, market_states
 
 
 class PortfolioView(HomeAssistantView):
@@ -37,6 +38,24 @@ class PortfolioView(HomeAssistantView):
             view = request.query.get("view", "overview")
             if view == "revolut_x_status":
                 data = runtime.revx.status()
+            elif view in ("dashboard", "dashboard_status"):
+                count = await hass.async_add_executor_job(ledger.snapshot)
+                inbox = await hass.async_add_executor_job(runtime.revx.inbox.summary)
+                data = build_dashboard(runtime.revx.balances, runtime.revx.status(), market_states(hass),
+                                       datetime.now(timezone.utc), inbox, count["event_count"])
+                data["frontend_status"] = runtime.frontend_status
+                if view == "dashboard_status":
+                    from collections import Counter
+                    data = {"schema": data["schema"], "scope": data["scope"],
+                            "frontend_status": runtime.frontend_status, "balances_available": data["balances_available"],
+                            "balances_stale": data["balances_stale"], "holding_count":len(data["holdings"]),
+                            "quote_status_counts":dict(Counter(r["quote_status"] for r in data["holdings"])),
+                            "priced_counts":{c:t["priced_count"] for c,t in data["totals"].items()},
+                            "valuation_complete":{c:t["complete"] for c,t in data["totals"].items()},
+                            "performance_available":False, "journal_event_count":data["journal_event_count"]}
+            elif view == "valuation_history":
+                data = await hass.async_add_executor_job(runtime.valuations.history,
+                    request.query.get("period","7D"), request.query.get("currency","SEK"), datetime.now(timezone.utc))
             elif view == "revolut_x_preview":
                 data = runtime.revx.preview_snapshot()
                 data["reconciliation"] = await hass.async_add_executor_job(

@@ -1,7 +1,7 @@
 {
   "domain": "my_portfolio",
   "name": "My Portfolio",
-  "version": "2026.12.0b3",
+  "version": "2026.12.0b4",
   "config_flow": true,
   "documentation": "https://github.com/Jocke1970/HA-MyPortfolio",
   "issue_tracker": "https://github.com/Jocke1970/HA-MyPortfolio/issues",
@@ -13,5 +13,8 @@
   "dependencies": [
     "http"
   ],
-  "requirements": []
+  "requirements": [],
+  "after_dependencies": [
+    "lovelace"
+  ]
 }

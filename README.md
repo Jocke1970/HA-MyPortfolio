@@ -2,9 +2,16 @@
 
 Independent Home Assistant portfolio manager, companion to MarketInsights. Actual transactions only; no simulated executions, trading or broker order interface.
 
-**Development status:** 2026.12.0b3 Revolut X inbox on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+**Development status:** 2026.12.0b4 Premium dashboard on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
 
-## b3
+## b4
+- Bundled responsive Premium Lovelace card, Swedish/English, SEK/USD, storage-resource registration (manual fallback).
+- Actual Revolut X nonzero balances, current valuations only from verified MarketInsights identities and observed prices/FX, allocation, expandable native price charts, existing signals and scores where current. No additional market-provider requests.
+- Local quarter-hour valuation observations in a separate SQLite store. Uses last known balances; no synthetic history, no historical returns, no automatic accounting.
+- Current scope is Revolut X, not all accounts. Missing quote or FX makes valuation partial, never silently zero. Journal and broker balances are not combined.
+- [b4 installation and acceptance guide](docs/b4-acceptance.md).
+
+## b3 (historical)
 - Fixed six-hour balance and twelve-hour history cadence; manual balance-only refresh at least one hour after any balance attempt. Attempt reservations persist before network access. One-time b3 bootstrap for existing b2 installations.
 - Native HA refresh button and admin-only manual refresh API. Automatic checks every minute are local scheduler checks, not network requests.
 - Separate private SQLite evidence inbox with deduplication by provider reference and normalized evidence fingerprint, preserved revisions, and cached current balance/history snapshots across restart.
@@ -35,7 +42,7 @@ The b1 API returns **balances and observations, not valuations, P/L or returns**
 2. Add this repository to HACS as a custom integration and select the beta release.
 3. Restart Home Assistant, then add My Portfolio under Settings → Devices & services.
 4. See [b1 acceptance guide](docs/b1-acceptance.md) for private local API calls.
-5. The Premium dashboard follows the read-only broker and import stages; no Lovelace card in b3.
+5. Add the My Portfolio card to your dashboard; see b4 guide.
 
 Runtime files are in /config/my_portfolio/. Journal data must not be copied to GitHub. Include the directory in authorized private backups; stop HA or use a consistent SQLite backup before copying. The database is not encrypted at rest; protect HA access and backups.
 

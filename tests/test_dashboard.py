@@ -1,0 +1,80 @@
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from tempfile import TemporaryDirectory
+import unittest
+from custom_components.my_portfolio.dashboard import build_dashboard, Valuations
+from custom_components.my_portfolio.frontend import ensure_resource, CARD_URL
+
+NOW=datetime(2026,1,1,12,tzinfo=timezone.utc)
+def state(id,value,unit,**extra):
+    attrs={"instrument_id":id,"unit_of_measurement":unit,"observed_at":NOW.isoformat(),
+           "received_at":NOW.isoformat(),"source":"test","interval_minutes":15,**extra}
+    return ("test",SimpleNamespace(state=value,attributes=attrs))
+
+def balance(symbol,total,available=None):
+    return {"currency":symbol,"total":total,"available":available or total,"reserved":"0"}
+
+def dash(b, states, now=NOW, stale=False):
+    return build_dashboard(b,{"balance_stale":stale,"last_balance_success":NOW.isoformat()}, states, now,{},0)
+
+class DashboardTest(unittest.TestCase):
+    def test_exact_native_currency_and_usd_price(self):
+        b=[balance("BTC","0.1"),balance("SEK","10","8")]
+        states=[state("crypto:bitcoin","100","SEK",price_usd="10"),state("fx:USD:SEK","10","SEK")]
+        d=dash(b,states)
+        self.assertEqual(d["totals"]["SEK"]["value"],"20.0")
+        self.assertEqual(d["totals"]["SEK"]["cash"],"8")
+        self.assertEqual(d["totals"]["USD"]["value"],"2.0")
+        self.assertFalse(d["performance_available"])
+        self.assertEqual(d["scope"],"revolut_x")
+
+    def test_partial_and_unmapped_not_zero(self):
+        d=dash([balance("BTC","1"),balance("ABC","2"),balance("ETH","0")],[state("crypto:bitcoin","100","SEK")])
+        self.assertIsNone(d["totals"]["SEK"]["value"])
+        self.assertEqual(d["totals"]["SEK"]["priced_subtotal"],"100")
+        self.assertIsNone(d["holdings"][0]["allocation"]["SEK"])
+        self.assertEqual(d["holdings"][1]["quote_status"],"unmapped")
+
+    def test_stale_and_duplicate_quotes(self):
+        d=dash([balance("BTC","1")],[state("crypto:bitcoin","100","SEK")],NOW+timedelta(hours=1))
+        self.assertEqual(d["holdings"][0]["quote_status"],"stale")
+        self.assertIsNone(d["totals"]["SEK"]["value"])
+        d=dash([balance("BTC","1")],[state("crypto:bitcoin","100","SEK"),state("crypto:bitcoin","101","SEK")])
+        self.assertEqual(d["holdings"][0]["quote_status"],"ambiguous")
+
+    def test_persistent_real_observations_only(self):
+        with TemporaryDirectory() as tmp:
+            v=Valuations(tmp)
+            self.assertFalse(v.record(dash(None,[])))
+            self.assertFalse(v.record(dash([balance("BTC","1")],[])))
+            self.assertFalse(v.record(dash([balance("SEK","10")],[],stale=True)))
+            self.assertTrue(v.record(dash([balance("SEK","10")],[])))
+            self.assertFalse(v.record(dash([balance("SEK","20")],[])))
+            self.assertTrue(v.record(dash([balance("SEK","20")],[],NOW+timedelta(minutes=15))))
+            v=Valuations(tmp)
+            self.assertEqual([x["v"] for x in v.history("7D","SEK",NOW+timedelta(hours=1))["points"]],["10","20"])
+            self.assertEqual(v.history("7D","USD",NOW+timedelta(hours=1))["points"],[])
+            self.assertEqual(v.path.stat().st_mode&0o777,0o600)
+
+class ResourceTest(unittest.IsolatedAsyncioTestCase):
+    async def test_preserve_existing_and_idempotent(self):
+        class R:
+            loaded=False
+            async def async_load(self):
+                self.rows=[{"url":"/other.js","type":"module","id":"other"}]
+            def async_items(self):
+                assert self.loaded
+                return self.rows
+            async def async_create_item(self,row):
+                self.rows.append({"url":row["url"],"type":row["res_type"],"id":"new"})
+            async def async_update_item(self,id,row):
+                assert id=="new"
+                self.rows[1]["url"]=row["url"]
+        r=R()
+        self.assertEqual(await ensure_resource(r),"registered")
+        self.assertEqual(await ensure_resource(r),"registered")
+        self.assertEqual(len(r.rows),2)
+        r.rows[1]["url"]="/my_portfolio/my-portfolio-card.js?v=old"
+        await ensure_resource(r)
+        self.assertEqual(r.rows[1]["url"],CARD_URL)
+        self.assertEqual(r.rows[0]["url"],"/other.js")
