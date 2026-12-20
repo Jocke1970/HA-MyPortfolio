@@ -1,0 +1,13 @@
+{
+  "domain": "my_portfolio",
+  "name": "My Portfolio",
+  "version": "2026.12.0b1",
+  "config_flow": true,
+  "documentation": "https://github.com/Jocke1970/HA-MyPortfolio",
+  "issue_tracker": "https://github.com/Jocke1970/HA-MyPortfolio/issues",
+  "codeowners": ["@Jocke1970"],
+  "iot_class": "local_push",
+  "integration_type": "service",
+  "dependencies": ["http"],
+  "requirements": []
+}
