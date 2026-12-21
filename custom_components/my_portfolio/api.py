@@ -53,7 +53,9 @@ class PortfolioView(HomeAssistantView):
                             "quote_status_counts":dict(Counter(r["quote_status"] for r in data["holdings"])),
                             "priced_counts":{c:t["priced_count"] for c,t in data["totals"].items()},
                             "valuation_complete":{c:t["complete"] for c,t in data["totals"].items()},
-                            "performance_available":False, "journal_event_count":data["journal_event_count"]}
+                            "performance_available":False, "journal_event_count":data["journal_event_count"],
+                            "last_poll_timer":runtime.last_poll_timer,
+                            "last_valuation_timer":runtime.last_valuation_timer}
             elif view == "valuation_history":
                 journal = await hass.async_add_executor_job(ledger.snapshot)
                 scope = "combined" if any(a["id"].startswith("pp:") for a in journal["accounts"]) else "revolut_x"

@@ -18,6 +18,8 @@ class RuntimeData:
     valuation_unsubscribe: object = None
     valuation_task: object = None
     frontend_status: str = "manual_required"
+    last_poll_timer: str | None = None
+    last_valuation_timer: str | None = None
 
     async def manual_refresh(self):
         if self.start_poll is None or (self.task is not None and not self.task.done()):
@@ -57,6 +59,7 @@ async def async_setup_entry(hass, entry):
     from datetime import datetime, timezone
     import logging
     from .providers.revolut_x import Client, load_credentials
+    from homeassistant.core import callback
     from homeassistant.exceptions import ConfigEntryNotReady
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
     from homeassistant.helpers.event import async_track_time_interval
@@ -87,7 +90,10 @@ async def async_setup_entry(hass, entry):
         hass.data[DOMAIN + "_http_registered"] = True
 
     if revx.enabled:
+        @callback
         def schedule(_now=None, *, manual=False):
+            if _now is not None:
+                runtime.last_poll_timer = _now.isoformat()
             if runtime.task is None or runtime.task.done():
                 runtime.task = entry.async_create_background_task(hass, revx.poll(manual=manual), "my_portfolio_revx_sync")
                 return runtime.task
@@ -107,7 +113,10 @@ async def async_setup_entry(hass, entry):
         except (OSError, sqlite3.Error, ValueError, ArithmeticError):
             logging.getLogger(__name__).warning("My Portfolio valuation observation unavailable")
 
+    @callback
     def schedule_valuation(_now=None):
+        if _now is not None:
+            runtime.last_valuation_timer = _now.isoformat()
         if runtime.valuation_task is None or runtime.valuation_task.done():
             runtime.valuation_task = entry.async_create_background_task(hass, record_valuation(), "my_portfolio_valuation")
     runtime.valuation_unsubscribe = async_track_time_interval(hass, schedule_valuation, timedelta(minutes=15))

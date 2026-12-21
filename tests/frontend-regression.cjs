@@ -22,6 +22,13 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  card._currency="USD";card._render();assert.match(card.shadowRoot.innerHTML,/10,00/);
  card._expanded="BTC";await card._loadAsset();assert.match(card.shadowRoot.innerHTML,/Kursutveckling/);
  assert(calls.some(x=>x[1].includes("market_insights/local_history")));
+ row.quote_session="closed";row.quote_at="2026-01-01T00:00:00Z";
+ row.fx={SEK:{base:"USD",target:"SEK",rate:"10",observed_at:"2026-01-02T00:00:00Z",session:"open"}};
+ card._currency="SEK";card._render();
+ assert.match(card.shadowRoot.innerHTML,/Stängd marknad/);
+ assert.match(card.shadowRoot.innerHTML,/Valutakurs/);
+ card._currency="USD";
+
  await card._manual();assert(!calls.some(x=>x[0]==="POST"));
  card._data.totals.USD={complete:false,value:null,priced_subtotal:null,priced_count:0,holding_count:1};card._render();
  assert.match(card.shadowRoot.innerHTML,/Värderat delbelopp/);

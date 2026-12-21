@@ -97,3 +97,29 @@ class CombinedTest(unittest.TestCase):
             self.assertTrue(v.record(data))
             self.assertEqual(v.history("ALL","SEK",NOW,"revolut_x")["points"],[])
             self.assertEqual(len(v.history("ALL","SEK",NOW,"combined")["points"]),1)
+
+    def test_closed_equity_current_fx_and_separate_timestamps(self):
+        journal={"accounts":[{"id":"pp:a","name":"Demo"}],"assets":[
+            {"id":"pp:s","name":"Example","symbol":"TEST","kind":"equity","market_id":"equity:XNAS:TEST"},
+            {"id":"cash:USD","name":"USD","symbol":"USD","kind":"cash"}],
+            "balances":[{"account":"pp:a","asset":"pp:s","amount":"2"},{"account":"pp:a","asset":"cash:USD","amount":"5"}]}
+        close=(NOW-timedelta(days=2)).isoformat()
+        stock=state("equity:XNAS:TEST","5","USD",observed_at=close,received_at=close,market_session_state="closed")
+        fx=state("fx:USD:SEK","10","SEK")
+        def combined(states):
+            return build_dashboard([],{"balance_stale":False},states,NOW,{},3,journal)
+        data=combined([stock,fx])
+        self.assertEqual(Decimal(data["totals"]["SEK"]["value"]),Decimal("150"))
+        self.assertEqual(Decimal(data["totals"]["USD"]["value"]),Decimal("15"))
+        eq=next(r for r in data["holdings"] if r["kind"]=="equity")
+        self.assertEqual(eq["quote_at"],close)
+        self.assertEqual(eq["fx"]["SEK"]["observed_at"],NOW.isoformat())
+        self.assertEqual(eq["fx"]["SEK"]["rate"],"10")
+        self.assertIsNone(eq["fx"]["USD"])
+        # Missing or stale FX is not inferred, nor can FX rescue stale equity quotes.
+        for bad in ([],[state("fx:USD:SEK","10","SEK",observed_at=close,received_at=close)]):
+            self.assertFalse(combined([stock,*bad])["totals"]["SEK"]["complete"])
+        stale_stock=state("equity:XNAS:TEST","5","USD",observed_at=close,received_at=close)
+        self.assertFalse(combined([stale_stock,fx])["totals"]["USD"]["complete"])
+        inverse=state("fx:SEK:USD","0.1","USD")
+        self.assertEqual(Decimal(combined([stock,inverse])["totals"]["SEK"]["value"]),Decimal("150"))

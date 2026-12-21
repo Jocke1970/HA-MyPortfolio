@@ -2,7 +2,12 @@
 
 Independent Home Assistant portfolio manager, companion to MarketInsights. Actual transactions only; no simulated executions, trading or broker order interface.
 
-**Development status:** 2026.12.0b5 PP equity import on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+**Development status:** 2026.12.0b6 scheduler and current FX valuation fixes on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+
+## b6
+- Both recurring HA callbacks run on the event loop. Dashboard status exposes last automatic poll and valuation timer ticks (reset on integration reload); existing broker cadence and manual cooldown unchanged.
+- Current equity valuation uses the latest valid native quote and latest valid FX observation, with independent timestamps. Closed-market quotes remain labelled; missing or stale input stays unpriced. No historical transaction FX is inferred.
+- [b6 acceptance guide](docs/b6-acceptance.md).
 
 ## b5
 - Private local Portfolio Performance XML v70 import: dedicated equity accounts, matched trade/cash cross-entries, deposits/withdrawals, same-currency fees/taxes, explicit PP timezone. Crypto/mixed accounts excluded. Unsupported cases and negative opening balances fail closed.

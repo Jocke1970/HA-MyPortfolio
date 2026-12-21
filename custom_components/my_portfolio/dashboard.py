@@ -70,9 +70,9 @@ def quote(states, instrument, now):
     return q
 
 
-def fx_rate(states, base, target, now, at=None):
+def fx_observation(states, base, target, now, at=None):
     if base == target:
-        return Decimal(1)
+        return Decimal(1), None
     direct = quote(states, "fx:"+base+":"+target, now)
     inverse = quote(states, "fx:"+target+":"+base, now)
     for entry, invert in ((direct,False),(inverse,True)):
@@ -83,17 +83,30 @@ def fx_rate(states, base, target, now, at=None):
             continue
         rate = number(entry["price"])
         if rate is not None and rate > 0:
-            return Decimal(1)/rate if invert else rate
-    return None
+            effective = Decimal(1)/rate if invert else rate
+            return effective, {"rate":decimal_string(effective), "base":base, "target":target,
+                               "observed_at":entry["observed_at"], "source":entry["source"],
+                               "session":entry["session"]}
+    return None, None
 
 
-def price_for(states, q, target, now):
+def fx_rate(states, base, target, now, at=None):
+    return fx_observation(states, base, target, now, at)[0]
+
+
+def holding_price(states, q, kind, symbol, target, now):
+    if kind == "cash":
+        return fx_observation(states,symbol,target,now)
     if q.get("status") != "observed":
-        return None
+        return None, None
     if target == "USD" and q.get("price_usd"):
-        return number(q["price_usd"])
-    rate = fx_rate(states,q["currency"],target,now,time_at(q["observed_at"]))
-    return number(q["price"])*rate if rate is not None else None
+        return number(q["price_usd"]), None
+    # Current equity valuation: latest valid native quote multiplied by the
+    # latest valid FX observation, independently timestamped. Not trade-time FX.
+    at = None if kind == "equity" else time_at(q["observed_at"])
+    rate, evidence = fx_observation(states,q["currency"],target,now,at)
+    return (number(q["price"])*rate if rate is not None else None), evidence
+
 
 
 def score(states, instrument, now):
@@ -139,15 +152,15 @@ def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=
                 q = quote(states,instrument,now)
             else:
                 name,q = symbol,{"status":"unmapped"}
-            prices, values = {},{}
+            prices, values, fx = {},{},{}
             for target in CURRENCIES:
-                p = fx_rate(states,symbol,target,now) if kind=="cash" else price_for(states,q,target,now)
+                p, fx[target] = holding_price(states,q,kind,symbol,target,now)
                 prices[target] = decimal_string(p)
                 values[target] = decimal_string(p*units) if p is not None else None
             rows.append({"key":"revx:"+symbol,"account":"Revolut X","origin":"revx","symbol":symbol,"name":name,"kind":kind,"instrument_id":instrument,
                          "quantity":str(units),"available":b.get("available"),"reserved":b.get("reserved"),
                          "quote_status":q["status"],"quote_at":q.get("observed_at"),"quote_source":q.get("source"),
-                         "prices":prices,"values":values,"analysis":score(states,instrument,now) if instrument else {}})
+                         "prices":prices,"values":values,"fx":fx,"analysis":score(states,instrument,now) if instrument else {}})
         journal = journal or {}
         pp_accounts = {a["id"]:a["name"] for a in journal.get("accounts",[]) if a["id"].startswith("pp:")}
         catalog = {a["id"]:a for a in journal.get("assets",[])}
@@ -160,16 +173,16 @@ def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=
                 continue
             symbol,kind,instrument = a["symbol"],a["kind"],a.get("market_id")
             q = quote(states,instrument,now) if instrument else {"status":"cash" if kind=="cash" else "unmapped"}
-            prices,values={},{}
+            prices,values,fx={},{},{}
             for target in CURRENCIES:
-                p = fx_rate(states,symbol,target,now) if kind=="cash" else price_for(states,q,target,now)
+                p, fx[target] = holding_price(states,q,kind,symbol,target,now)
                 prices[target]=decimal_string(p)
                 values[target]=decimal_string(p*units) if p is not None else None
             rows.append({"key":b["account"]+":"+b["asset"],"account":pp_accounts[b["account"]],"origin":"pp",
                          "symbol":symbol,"name":a["name"],"kind":kind,"instrument_id":instrument,
                          "quantity":str(units),"available":str(units) if kind=="cash" else None,"reserved":None,
                          "quote_status":q["status"],"quote_at":q.get("observed_at"),"quote_session":q.get("session"),
-                         "quote_source":q.get("source"),"prices":prices,"values":values,
+                         "quote_source":q.get("source"),"prices":prices,"values":values,"fx":fx,
                          "analysis":score(states,instrument,now) if instrument else {}})
         scope = "combined" if pp_accounts else "revolut_x"
         totals = {}
