@@ -111,3 +111,21 @@ class ApiTest(unittest.TestCase):
             req.query = {"view":view}
             with self.assertRaises(web.HTTPForbidden):
                 asyncio.run(PortfolioView().get(req))
+
+    def test_journal_filters_and_net_received(self):
+        req=Request(admin=True)
+        items=[{"id":"cash","symbol":"SEK","kind":"cash"},{"id":"coin","symbol":"BTC","kind":"crypto"}]
+        posts=[{"account":"a","asset":"cash","amount":"-100","role":"principal"},{"account":"a","asset":"coin","amount":"0.100001","role":"principal"},{"account":"a","asset":"coin","amount":"-0.000001","role":"fee"}]
+        req.ledger.snapshot=lambda **kwargs:{"accounts":[{"id":"a","name":"Demo"}],"assets":items,"events":[
+            {"at":"2026-01-01T00:00:00Z","kind":"deposit","source":"demo","postings":[{"account":"a","asset":"cash","amount":"100","role":"principal"}]},
+            {"at":"2026-01-01T00:00:01Z","kind":"buy","source":"demo","postings":posts}]}
+        req.query={"view":"journal_transactions","filter":"crypto"}
+        resp=asyncio.run(PortfolioView().get(req))
+        self.assertEqual(resp.status,200)
+        d=json.loads(resp.text)
+        self.assertEqual(d["count"],1)
+        self.assertEqual(d["rows"][0]["net_received"],[{"asset":"BTC","amount":"0.100000"}])
+        req.query["filter"]="deposit"
+        self.assertEqual(json.loads(asyncio.run(PortfolioView().get(req)).text)["count"],1)
+        req.query["filter"]="invalid"
+        self.assertEqual(asyncio.run(PortfolioView().get(req)).status,400)

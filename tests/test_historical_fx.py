@@ -88,9 +88,31 @@ class AggregateTest(unittest.TestCase):
         self.assertEqual(len(d["missing_external_flows"]),1)
         self.assertEqual(Decimal(usd["net_invested"]),Decimal("110"))
         self.assertEqual(Decimal(usd["total_result"]),Decimal("11"))
+        self.assertEqual(Decimal(usd["total_result_pct"]),Decimal("10"))
         evidence["external"][event_key(ppdep)]={"sek_amount":"1050"}
         sek=dash()["performance_summary"]["SEK"]
         self.assertEqual(Decimal(sek["net_invested"]),Decimal("1150"))
         self.assertEqual(Decimal(sek["total_result"]),Decimal("60"))
         self.assertIsNone(dash({**fresh,"balance_stale":True})["performance_summary"]["SEK"]["total_result"])
         self.assertIsNone(dash(balances=[balance("BTC","2")])["performance_summary"]["SEK"]["unrealized_holdings"])
+
+class ReviewedReferenceTest(unittest.TestCase):
+    def test_grouped_reviewed_reference_persists_without_rewriting(self):
+        at=NOW-timedelta(days=1)
+        events=[example("deposit","revolut_x","fund",at,[("cash:SEK","100")],"revx:book"),
+                example("buy","revolut_x","buy",at,[("cash:SEK","-100"),("revx:BTC","1")],"revx:book")]
+        j={"events":events}
+        with TemporaryDirectory() as tmp:
+            store=HistoricalFX(tmp)
+            self.assertEqual(store.collect(j,None,NOW)["missing_reference_times"],[utc(at)])
+            for observed in (utc(at+timedelta(seconds=1)),utc(at-timedelta(days=5))):
+                with self.assertRaises(InvalidJournal):
+                    store.confirm_reference(j,utc(at),"10",observed,"Demo historical source",NOW)
+            self.assertEqual(store.confirm_reference(j,utc(at),"10",utc(at-timedelta(hours=2)),"Demo historical source",NOW)["confirmed"],2)
+            result=HistoricalFX(tmp).collect(j,None,NOW)
+            self.assertEqual(result["missing_reference_times"],[])
+            for e in events:
+                self.assertEqual(converted(e["postings"][0],e,"USD",result),(Decimal(e["postings"][0]["amount"])/10,True))
+            with self.assertRaises(InvalidJournal):
+                store.confirm_reference(j,utc(at),"11",utc(at),"Demo",NOW)
+            self.assertEqual(store.confirm_reference(j,utc(at),"10",utc(at),"Demo",NOW)["confirmed"],0)

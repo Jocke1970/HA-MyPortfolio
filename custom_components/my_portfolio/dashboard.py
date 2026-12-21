@@ -212,8 +212,8 @@ def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=
         return {"schema":1,"scope":scope,"balances_available":balances is not None,
                 "balances_stale":status.get("balance_stale",True),"balance_as_of":status.get("last_balance_success"),
                 "valuation_as_of":now.isoformat(),"status":status,"holdings":rows,"totals":totals,
-                "inbox":inbox,"journal_event_count":ledger_count,"performance_available":False,"performance_summary":performance,"missing_external_flows":missing_flows,
-                "historical_fx_status":{"matched":len(evidence.get("market",{})),"candidates":evidence.get("candidate_count",0),"confirmed_external_flows":len(evidence.get("external",{}))},
+                "inbox":inbox,"journal_event_count":ledger_count,"performance_available":False,"performance_summary":performance,"missing_external_flows":missing_flows,"missing_reference_times":evidence.get("missing_reference_times",[]),
+                "historical_fx_status":{"matched":len(evidence.get("market",{})),"candidates":evidence.get("candidate_count",0),"confirmed_external_flows":len(evidence.get("external",{})),"missing_reference_times":len(evidence.get("missing_reference_times",[]))},
                 "valuation_basis":"latest_known_broker_balances_and_observed_market_quotes"}
 
 

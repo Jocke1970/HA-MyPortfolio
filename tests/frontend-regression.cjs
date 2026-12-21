@@ -5,7 +5,7 @@ class Element {
   attachShadow(){this.shadowRoot={innerHTML:"",addEventListener(){}};}
 }
 class Clock extends Date { static now(){return Date.parse("2026-01-02T00:00:00Z");} }
-const context={HTMLElement:Element,customElements:{get:k=>registry.get(k),define:(k,v)=>registry.set(k,v)},window:{},setInterval:()=>1,clearInterval(){},Intl,Date:Clock,Map,console};
+const context={HTMLElement:Element,customElements:{get:k=>registry.get(k),define:(k,v)=>registry.set(k,v)},window:{},setInterval:()=>1,clearInterval(){},Intl,TextEncoder,Date:Clock,Map,console};
 vm.runInNewContext(fs.readFileSync("custom_components/my_portfolio/www/my-portfolio-card.js","utf8"),context);
 const Card=registry.get("my-portfolio-card");
 const card=new Card();card.setConfig({language:"sv"});
@@ -42,18 +42,28 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  card._currency="SEK";
  assert.match(card._money(1486.925932,"equity"),/1[\s\u00a0]486,93/);
  card._currency="USD";
- card._data.performance_summary={USD:{net_invested:"100",unrealized_holdings:"10",total_result:"12",net_market_fx:true,unrealized_market_fx:false,market_fx:true,basis_count:1,security_count:1,net_flow_count:1,flow_count:1,cash_flow_complete:true}};
+ card._data.performance_summary={USD:{net_invested:"100",unrealized_holdings:"10",total_result:"12",total_result_pct:"12",net_market_fx:true,unrealized_market_fx:false,market_fx:true,basis_count:1,security_count:1,net_flow_count:1,flow_count:1,cash_flow_complete:true}};
  card._data.missing_external_flows=[{key:"fake",at:"2026-01-01T00:00:00Z",amount:"100",kind:"deposit"}];
- card._flowOpen=true;card._render();
+ card._importsOpen=true;card._flowOpen=true;card._render();
  assert.match(card.shadowRoot.innerHTML,/Totalt resultat/);
+ assert.match(card.shadowRoot.innerHTML,/class="gain">[^<]+\(\+12 %\)/);
  assert.match(card.shadowRoot.innerHTML,/Historisk marknads-FX/);
  assert.match(card.shadowRoot.innerHTML,/data-act="flowconfirm"[^>]+disabled/);
  await card._confirmFlow("fake");assert(!calls.some(x=>x[2]?.action==="confirm_external_flow"));
- card._csvOpen=true;card._csvFiles=["fake"];card._csvNames=["statement.csv"];card._csvPreview={preview_token:"opaque",new_count:0,matched_count:3,account:"Demo",rows:[],flow_matches:[]};
+ card._csvOpen=true;
+ await card._change({target:{dataset:{csv:"files"},files:[{name:"one.csv",size:5,text:async()=>"first"}]}});
+ await card._change({target:{dataset:{csv:"files"},files:[{name:"two.csv",size:6,text:async()=>"second"},{name:"copy.csv",size:5,text:async()=>"first"}]}});
+ assert.equal(card._csvFiles.length,2);assert.equal(card._csvNames[1],"two.csv");
+ card._click({target:{closest:()=>({dataset:{act:"csvremove",value:"0"}})}});assert.equal(card._csvFiles.length,1);
+ card._csvFiles=["fake"];card._csvNames=["statement.csv"];card._csvPreview={preview_token:"opaque",new_count:0,matched_count:3,account:"Demo",rows:[],flow_matches:[]};
  card._csvReviewed=false;card._showTransactions=true;card._txPage={offset:0,count:1,rows:[{at:"2026-01-01T00:00:00Z",kind:"buy",postings:[{account:"Demo",asset:"USD",amount:"-5",role:"principal"}]}]};
  card._render();
  assert.match(card.shadowRoot.innerHTML,/data-act="csvcommit" disabled/);
  assert.match(card.shadowRoot.innerHTML,/Köp · Demo/);
+ assert.match(card.shadowRoot.innerHTML,/data-act="txfilter" data-value="equity"/);
+ card._data.missing_reference_times=["2026-01-01T00:00:00+00:00"];card._referenceOpen=true;card._render();
+ assert.match(card.shadowRoot.innerHTML,/data-act="referenceconfirm"[^>]+disabled/);
+ await card._confirmReference(card._data.missing_reference_times[0]);assert(!calls.some(x=>x[2]?.action==="confirm_historical_reference"));
  await card._reviewCsv(true);assert(!calls.some(x=>x[2]?.action==="revolut_csv_commit"));
  card._revxOpen=true;card._revxPreview={preview_token:"opaque",new_count:2,start_ms:0,end_ms:1,purchases:[]};
  card._revxReviewed=false;card._render();

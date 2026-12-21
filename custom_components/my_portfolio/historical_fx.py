@@ -11,6 +11,8 @@ from .ledger import digest, decimal_text, InvalidJournal
 PAIR = "fx:USD:SEK"
 TARGETS = ("SEK","USD")
 MAX_AGE = timedelta(minutes=60)
+# Explicitly reviewed historical reference, never an executed exchange price.
+REVIEW_MAX_AGE = timedelta(days=4)
 
 
 def utc(dt):
@@ -96,7 +98,49 @@ class HistoricalFX:
                 db.executemany("INSERT OR IGNORE INTO evidence VALUES (?,?)",[(k,json.dumps(p)) for k,p in new.items()])
                 cached={k:json.loads(p) for k,p in db.execute("SELECT event_key,payload FROM evidence")}
         return {"market":{k:v for k,v in cached.items() if k in candidates},
-                "external":actual,"candidate_count":len(candidates)}
+                "external":actual,"candidate_count":len(candidates),
+                "missing_reference_times":sorted({utc(datetime.fromisoformat(e["at"])) for k,e in candidates.items()
+                    if k not in cached and e["source"]=="revolut_x" and e["scope"]=="revx:book"
+                    and e["kind"] in ("buy","deposit") and datetime.fromisoformat(e["at"])<=now
+                    and any(p["asset"]=="cash:SEK" for p in e["postings"])})}
+
+    def confirm_reference(self,journal,at,rate,observed_at,reference,now):
+        """Fill only missing matching Revolut X purchase/funding reference evidence."""
+        if not all(isinstance(v,str) for v in (at,rate,observed_at,reference)):
+            raise InvalidJournal("Invalid historical FX reference")
+        try:
+            event_at=datetime.fromisoformat(at)
+            observed=datetime.fromisoformat(observed_at)
+            value=Decimal(decimal_text(rate))
+            if event_at.utcoffset() is None or observed.utcoffset() is None:
+                raise ValueError()
+            if not event_at-REVIEW_MAX_AGE<=observed<=event_at<=now or value<=0:
+                raise ValueError()
+        except (ValueError,TypeError,ArithmeticError):
+            raise InvalidJournal("Historical FX must be positive and observed within four days before the transaction")
+        if not reference.strip() or len(reference)>160:
+            raise InvalidJournal("Historical FX source reference required")
+        events=[e for e in journal.get("events",[]) if e["source"]=="revolut_x"
+                and e["scope"]=="revx:book" and e["kind"] in ("buy","deposit")
+                and datetime.fromisoformat(e["at"])==event_at
+                and any(p["asset"]=="cash:SEK" for p in e["postings"])]
+        if not events:
+            raise InvalidJournal("No matching Revolut X events")
+        payload={"rate":str(value),"observed_at":utc(observed),"source":"user_reviewed_reference",
+                 "reference":reference.strip(),"method":"reviewed_historical_reference","pair":"USD/SEK"}
+        with closing(self.connect()) as db,db:
+            db.execute("BEGIN IMMEDIATE")
+            inserted=0
+            for event in events:
+                k=event_key(event)
+                old=db.execute("SELECT payload FROM evidence WHERE event_key=?",(k,)).fetchone()
+                if old:
+                    if Decimal(json.loads(old[0])["rate"])!=value:
+                        raise InvalidJournal("Existing FX evidence differs; explicit correction required")
+                    continue
+                db.execute("INSERT INTO evidence VALUES (?,?)",(k,json.dumps(payload,sort_keys=True)))
+                inserted+=1
+        return {"confirmed":inserted,"matched":len(events)}
 
     def confirm_flow(self,journal,key,sek_amount,reference):
         # Actual amount, not a fictional rate or exact time on a date-only PP deposit.

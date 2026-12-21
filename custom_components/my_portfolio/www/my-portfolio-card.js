@@ -1,7 +1,7 @@
-/* HA-MyPortfolio Premium b9. No third-party scripts or client-side credentials. */
+/* HA-MyPortfolio Premium b10. No third-party scripts or client-side credentials. */
 (() => {
   "use strict";
-  const VERSION = "2026.12.0b9";
+  const VERSION = "2026.12.0b10";
   const PERIODS = ["24H","7D","30D","90D","YTD","1Y","ALL"];
   const ASSET_PERIODS = {"24H":24,"7D":168,"30D":720,"1Y":8760};
   const I18N = {
@@ -79,13 +79,13 @@
       this._filter="all"; this._ppOpen=false; this._ppXml=null; this._ppTimezone="Europe/Stockholm"; this._ppMappings={}; this._ppPreview=null; this._ppBusy=false; this._ppReviewed=false; this._ppMessage="";
       this._revxOpen=false;this._revxPreview=null;this._revxReviewed=false;this._revxBusy=false;this._revxMessage="";
       this._flowOpen=false;this._flowDrafts=new Map();this._flowMessage="";this._flowBusy=false;
-      this._csvOpen=false;this._csvFiles=[];this._csvNames=[];this._csvPreview=null;this._csvReviewed=false;this._csvBusy=false;this._csvMessage="";this._csvTimezone="Europe/Stockholm";
-      this._txPage=null;this._txBusy=false;this._txOffset=0;
+      this._importsOpen=false;this._referenceOpen=false;this._referenceDrafts=new Map();this._referenceBusy=false;this._referenceMessage="";this._csvReading=false;this._csvOpen=false;this._csvFiles=[];this._csvNames=[];this._csvPreview=null;this._csvReviewed=false;this._csvBusy=false;this._csvMessage="";this._csvTimezone="Europe/Stockholm";
+      this._txPage=null;this._txBusy=false;this._txOffset=0;this._txFilter="all";this._txRequest=0;
       this._assetCharts=new Map(); this._request=0; this._historyRequest=0; this._loading=false;
       this._history=null; this._lastLoad=0; this._data=null; this._error=null; this._manualError=false;
       this.shadowRoot.addEventListener("click", e=>this._click(e));
       this.shadowRoot.addEventListener("change",e=>this._change(e));
-      this.shadowRoot.addEventListener("input",e=>this._flowInput(e));
+      this.shadowRoot.addEventListener("input",e=>{this._flowInput(e);this._referenceInput(e);});
     }
     static getStubConfig(){return {type:"custom:my-portfolio-card"};}
     static getConfigElement(){return document.createElement("my-portfolio-card-editor");}
@@ -175,6 +175,12 @@
       if(action==="small")this._showSmall=!this._showSmall;
       if(action==="allocation")this._showAllocation=!this._showAllocation;
       if(action==="transactions"){this._showTransactions=!this._showTransactions;if(this._showTransactions)this._loadTx(0);}
+      if(action==="imports")this._importsOpen=!this._importsOpen;
+      if(action==="references")this._referenceOpen=!this._referenceOpen;
+      if(action==="referenceconfirm")this._confirmReference(v);
+      if(action==="txfilter"&&!this._txBusy){this._txFilter=v;this._txPage=null;this._loadTx(0);}
+      if(action==="csvremove"&&!this._csvBusy&&!this._csvReading){this._csvFiles.splice(Number(v),1);this._csvNames.splice(Number(v),1);this._resetCsv();}
+      if(action==="csvclear"&&!this._csvBusy&&!this._csvReading){this._csvFiles=[];this._csvNames=[];this._resetCsv();}
       if(action==="txpage")this._loadTx(Number(v));
       if(action==="csv")this._csvOpen=!this._csvOpen;
       if(action==="csvpreview")this._reviewCsv(false);
@@ -195,10 +201,19 @@
     async _change(e){
       const el=e.target;
       if(el.dataset.flow){this._flowInput(e);return;}
+      if(el.dataset.reference){this._referenceInput(e);return;}
       if(el.dataset.csv==="files"){
-        const files=Array.from(el.files||[]);this._csvPreview=null;this._csvReviewed=false;this._csvMessage="";
-        if(!files.length||files.length>6||files.reduce((n,f)=>n+f.size,0)>512*1024){this._csvFiles=[];this._csvNames=[];this._csvMessage="Invalid CSV file size/count";this._render();return;}
-        this._csvNames=files.map(f=>f.name);this._csvFiles=await Promise.all(files.map(f=>f.text()));this._render();return;
+        const files=Array.from(el.files||[]);if(!files.length||this._csvReading||this._csvBusy)return;
+        this._resetCsv();this._csvReading=true;this._render();
+        try{
+          if(files.length>6||files.reduce((n,f)=>n+f.size,0)>512*1024)throw Error();
+          const contents=await Promise.all(files.map(f=>f.text()));
+          const texts=[...this._csvFiles],names=[...this._csvNames];
+          contents.forEach((v,i)=>{if(!texts.includes(v)){texts.push(v);names.push(files[i].name);}});
+          if(texts.length>6||new TextEncoder().encode(JSON.stringify(texts)).length>480*1024)throw Error();
+          this._csvFiles=texts;this._csvNames=names;
+        }catch(e){this._csvMessage=this._lang==="sv"?"Max 6 CSV-filer och 480 KiB sammanlagd JSON-data. Befintliga filer behålls.":"Max 6 CSV files and 480 KiB combined JSON data. Existing files retained.";}
+        finally{this._csvReading=false;this._render();}return;
       }
       if(el.dataset.csv==="tz"){this._csvTimezone=el.value;this._csvPreview=null;this._csvReviewed=false;this._render();return;}
       if(el.dataset.csv==="review"){this._csvReviewed=el.checked;this._render();return;}
@@ -220,46 +235,118 @@
         const result=await this._hass.callApi("POST","my_portfolio",{action:commit?"pp_commit":"pp_preview",data});
         if(commit){this._ppMessage=this._lang==="sv"?"Import klar: "+result.new_count+" nya, "+result.duplicate_count+" dubbletter.":"Import complete: "+result.new_count+" new, "+result.duplicate_count+" duplicates.";this._ppPreview=null;this._ppXml=null;this._ppReviewed=false;await this._load();}
         else{this._ppPreview=result;this._ppReviewed=false;}
-      }catch(e){this._ppMessage=(this._lang==="sv"?"Import stoppad: ":"Import stopped: ")+(e?.body?.error||e?.message||"Invalid request");}
+      }catch(e){this._ppMessage=(this._lang==="sv"?"Import stoppad: ":"Import stopped: ")+this._errorText(e);}
       finally{this._ppBusy=false;this._render();}
     }
+    _kind(k){return (this._lang==="sv"?{deposit:"Insättning",withdrawal:"Uttag",buy:"Köp",sell:"Sälj",fee:"Avgift",tax:"Skatt",dividend:"Utdelning",fx:"Valutaväxling",transfer:"Överföring",reversal:"Korrigering",principal:"Belopp",matched:"Matchad",new:"Ny"}:{deposit:"Deposit",withdrawal:"Withdrawal",buy:"Buy",sell:"Sell",fee:"Fee",tax:"Tax",dividend:"Dividend",fx:"Currency exchange",transfer:"Transfer",reversal:"Correction",principal:"Amount",matched:"Matched",new:"New"})[k]||k;}
+    _errorText(e){
+      const msg=e?.body?.error||e?.message||"Invalid request";
+      if(this._lang!=="sv")return msg;
+      const translated={"Trading account CSV is required (max 500 transactions)":"Aktiekontoutdrag krävs (max 500 transaktioner)","Unrecognized Revolut CSV format":"Okänt Revolut CSV-format","Only one trading account statement per import":"Välj endast ett aktiekontoutdrag per import","Statement omits existing equity history; export complete period":"Utdraget saknar tidigare bokförd aktiehistorik. Exportera hela perioden.","Review required or statement/journal changed":"Granskning krävs eller underlaget har ändrats. Förhandsgranska igen.","Invalid request":"Ogiltig begäran","Historical FX must be positive and observed within four days before the transaction":"Kursen måste vara positiv och observerad inom fyra dagar före transaktionen.","Existing FX evidence differs; explicit correction required":"Befintligt kursunderlag avviker. Korrigering kräver separat granskning.","Historical FX source reference required":"Källhänvisning krävs."};
+      Object.assign(translated,{
+        "Expected bounded CSV files":"För många eller för stora CSV-filer",
+        "CSV row limit exceeded":"CSV-filen innehåller för många rader",
+        "Malformed trading CSV":"Felaktigt aktiekontoutdrag",
+        "Malformed bank CSV":"Felaktigt bankkontoutdrag",
+        "Unsupported decimal format":"Decimalformatet stöds inte",
+        "Expected positive amount":"Positivt belopp krävs",
+        "Unexpected bank timestamp":"Oväntad tid i bankutdraget",
+        "Ambiguous bank timestamp":"Tvetydig tid i bankutdraget",
+        "Unsupported trading type or currency; no booking":"Transaktionstyp eller valuta stöds inte. Inget bokförs.",
+        "Trading timestamp must include timezone":"Aktietransaktionens tid måste innehålla tidszon",
+        "Unexpected total amount currency":"Oväntad valuta för totalbeloppet",
+        "Invalid ticker or price":"Ogiltig ticker eller kurs",
+        "Unexpected security on cash flow":"Oväntat värdepapper i kapitalflödet",
+        "Duplicate/indistinguishable statement rows":"Dubbletter eller identiska rader i utdraget",
+        "Simultaneous rows require independent review":"Samtidiga transaktioner kräver separat granskning",
+        "Unsupported statement timezone":"Tidszonen stöds inte",
+        "Multiple equity accounts; explicit mapping required":"Flera aktiekonton kräver separat kontokoppling",
+        "Ambiguous cross-source duplicate":"Tvetydig matchning mellan källor",
+        "Multiple rows match same journal entry":"Flera rader matchar samma bokförda händelse",
+        "Unmatched historical row; import a complete statement and review":"Historisk rad saknar matchning. Importera komplett utdrag och granska.",
+        "New ticker requires one verified MarketInsights identity":"Ny ticker kräver en entydig MarketInsights-koppling",
+        "Negative position; missing opening balance or unsupported history":"Negativt saldo. Ingående saldo saknas eller historiken stöds inte.",
+        "Existing SEK evidence differs; independent review required":"Befintligt SEK-underlag avviker. Separat granskning krävs.",
+        "Explicit review required":"Bekräfta granskningen först",
+        "No matching Revolut X events":"Inga matchande Revolut X-händelser",
+        "Invalid historical FX reference":"Ogiltigt historiskt kursunderlag",
+        "Invalid JSON request":"Ogiltig begäran",
+        "Journal unavailable or write conflict":"Bokföringen är otillgänglig eller används av annan process"
+      });
+      return translated[msg]||("Kontrollera underlaget. ("+msg+")");
+    }
+    _resetCsv(){this._csvPreview=null;this._csvReviewed=false;this._csvMessage="";}
     async _loadTx(offset){
       if(this._txBusy||!this._hass)return;
-      this._txBusy=true;
-      try{this._txPage=await this._hass.callApi("GET",`my_portfolio?view=journal_transactions&offset=${Math.max(0,offset)}`);this._txOffset=this._txPage.offset||0;}
+      this._txBusy=true;const n=++this._txRequest;
+      try{const p=await this._hass.callApi("GET",`my_portfolio?view=journal_transactions&offset=${Math.max(0,offset)}&filter=${this._txFilter}`);if(n===this._txRequest){this._txPage=p;this._txOffset=p.offset||0;}}
       catch(e){this._txPage=null;}
       finally{this._txBusy=false;this._render();}
     }
     _txList(){
       const p=this._txPage,sv=this._lang==="sv";
-      if(!p||!Array.isArray(p.rows))return this._txBusy?`<p class="note">${esc(this._t.loading)}</p>`:"";
-      const names=sv?{deposit:"Insättning",withdrawal:"Uttag",buy:"Köp",sell:"Sälj",fee:"Avgift",dividend:"Utdelning"}:{deposit:"Deposit",withdrawal:"Withdrawal",buy:"Buy",sell:"Sell",fee:"Fee",dividend:"Dividend"};
-      return `<div class="event-preview">${p.rows.map(e=>`<div><b>${esc(this._date(e.at))} · ${esc(names[e.kind]||e.kind)} · ${esc(e.postings[0]?.account||"")}</b><small>${e.postings.map(x=>esc(x.amount+" "+x.asset+(x.role!=="principal"?" ("+x.role+")":""))).join(" · ")}</small></div>`).join("")}</div><div class="footer"><button class="chip" data-act="txpage" data-value="${Math.max(0,p.offset-50)}" ${p.offset===0||this._txBusy?"disabled":""}>◀</button><span>${p.count? p.offset+1:0}–${Math.min(p.offset+50,p.count)} / ${p.count}</span><button class="chip" data-act="txpage" data-value="${p.offset+50}" ${p.offset+50>=p.count||this._txBusy?"disabled":""}>▶</button></div>`;
+      const names=sv?{all:"Alla",equity:"Aktier",crypto:"Krypto",deposit:"Insättningar",withdrawal:"Uttag"}:{all:"All",equity:"Equity",crypto:"Crypto",deposit:"Deposits",withdrawal:"Withdrawals"};
+      const chips=`<div class="chips txchips">${Object.entries(names).map(([k,v])=>`<button class="chip ${this._txFilter===k?"active":""}" data-act="txfilter" data-value="${k}" aria-pressed="${this._txFilter===k}" ${this._txBusy?"disabled":""}>${v}</button>`).join("")}</div>`;
+      if(!p||!Array.isArray(p.rows))return chips+`<p class="note">${esc(this._txBusy?this._t.loading:this._t.error)}</p>`;
+      const amount=x=>String(x.amount).replace(".",sv?",":".")+" "+x.asset;
+      const rows=p.rows.map(e=>{
+        const principal=e.postings.filter(x=>x.role==="principal"),extras=e.postings.filter(x=>x.role!=="principal");
+        const net=e.net_received||[],account=e.postings[0]?.account||"";
+        return `<div><b>${esc(e.source==="portfolio_performance"&&["deposit","withdrawal"].includes(e.kind)?new Date(e.at).toLocaleDateString(this._locale):this._date(e.at))} · ${esc(this._kind(e.kind))} · ${esc(account.replace(" · reviewed initial history",""))}</b><small>${esc(principal.map(amount).join(" · "))}</small>${net.length?`<small>${sv?"Netto mottaget":"Net received"}: ${esc(net.map(amount).join(" · "))}</small>`:""}${extras.length?`<small>${esc(extras.map(x=>this._kind(x.role)+": "+amount(x)).join(" · "))}</small>`:""}</div>`;
+      }).join("");
+      return chips+`<div class="event-preview txlist">${rows||`<p class="note">${sv?"Inga matchande händelser":"No matching events"}</p>`}</div><div class="footer"><button class="chip" data-act="txpage" data-value="${Math.max(0,p.offset-50)}" ${p.offset===0||this._txBusy?"disabled":""}>◀</button><span>${p.count? p.offset+1:0}–${Math.min(p.offset+50,p.count)} / ${p.count}</span><button class="chip" data-act="txpage" data-value="${p.offset+50}" ${p.offset+50>=p.count||this._txBusy?"disabled":""}>▶</button></div>`;
     }
     async _reviewCsv(commit){
-      if(this._csvBusy||!this._csvFiles.length||!this._hass||commit&&(!this._csvReviewed||!this._csvPreview))return;
+      if(this._csvBusy||this._csvReading||!this._csvFiles.length||!this._hass||commit&&(!this._csvReviewed||!this._csvPreview))return;
       this._csvBusy=true;this._csvMessage="";this._render();
       try{
         const data={files:this._csvFiles,timezone:this._csvTimezone,mappings:{}};
         if(commit){data.preview_token=this._csvPreview.preview_token;data.reviewed=true;}
         const result=await this._hass.callApi("POST","my_portfolio",{action:commit?"revolut_csv_commit":"revolut_csv_preview",data});
-        if(commit){this._csvMessage=(this._lang==="sv"?"Import klar: ":"Import complete: ")+result.new_count+" / "+result.matched_count+(result.flow_status==="retry_required"?" · FX evidence: retry import":"");this._csvPreview=null;this._csvFiles=[];this._csvNames=[];await this._load();}
+        if(commit){this._csvMessage=(this._lang==="sv"?"Import klar: ":"Import complete: ")+result.new_count+" / "+result.matched_count+(result.flow_status==="retry_required"?(this._lang==="sv"?" · Kursunderlag: importera igen":" · FX evidence: retry import"):"");this._csvPreview=null;this._csvFiles=[];this._csvNames=[];await this._load();}
         else this._csvPreview=result;
-      }catch(e){this._csvPreview=null;this._csvMessage=(this._lang==="sv"?"Import stoppad: ":"Import blocked: ")+(e?.body?.error||e?.message||"Invalid request");}
+      }catch(e){this._csvPreview=null;this._csvMessage=(this._lang==="sv"?"Import stoppad: ":"Import blocked: ")+this._errorText(e);}
       finally{this._csvBusy=false;this._csvReviewed=false;this._render();}
     }
     _csvPanel(){
       const sv=this._lang==="sv",p=this._csvPreview;
       return `<div class="section"><button class="section-toggle" data-act="csv" aria-expanded="${this._csvOpen}">Revolut · CSV ${sv?"aktier":"equities"}<span>${this._csvOpen?"⌃":"⌄"}</span></button>
-      ${this._csvOpen?`<p class="note">${sv?"Välj komplett aktiekontoutdrag och valfria SEK/USD-kontoutdrag tillsammans. PNL-rapporten bokförs inte på nytt. Endast lokala filer.":"Choose a complete trading account statement and optional SEK/USD bank statements together. PNL reports are not booked again. Local files only."}</p>
-      <label class="import-label">CSV<input type="file" accept=".csv,text/csv" multiple data-csv="files" ${this._csvBusy?"disabled":""}></label><div class="note">${esc(this._csvNames.join(" · "))}</div>
+      ${this._csvOpen?`<p class="note">${sv?"Lägg till komplett aktiekontoutdrag och valfria SEK/USD-kontoutdrag. PNL-rapporten bokförs inte på nytt. Endast lokala filer.":"Add a complete trading account statement and optional SEK/USD bank statements. PNL reports are not booked again. Local files only."}</p>
+      <label class="refresh filepick">${sv?"Lägg till CSV-filer":"Add CSV files"}<input type="file" accept=".csv,text/csv" multiple data-csv="files" ${this._csvBusy||this._csvReading?"disabled":""}></label>
+      <div class="note">${this._csvNames.length} ${sv?"valda filer":"selected files"}</div>
+      ${this._csvNames.map((name,i)=>`<div class="filerow"><span>${esc(name)}</span><button class="chip" data-act="csvremove" data-value="${i}" ${this._csvBusy||this._csvReading?"disabled":""}>${sv?"Ta bort":"Remove"}</button></div>`).join("")}
+      ${this._csvNames.length?`<button class="chip" data-act="csvclear" ${this._csvBusy||this._csvReading?"disabled":""}>${sv?"Rensa alla":"Clear all"}</button>`:""}
       <label class="import-label">${sv?"Bankutdragets tidszon":"Bank statement timezone"}<select data-csv="tz"><option value="Europe/Stockholm" ${this._csvTimezone==="Europe/Stockholm"?"selected":""}>Europe/Stockholm</option><option value="UTC" ${this._csvTimezone==="UTC"?"selected":""}>UTC</option></select></label>
-      <button class="refresh" data-act="csvpreview" ${!this._csvFiles.length||this._csvBusy?"disabled":""}>${sv?"Förhandsgranska":"Preview"}</button>
-      ${p?`<p class="note">${esc(p.account)} · ${p.new_count} ${sv?"nya":"new"} · ${p.matched_count} ${sv?"matchade":"matched"}</p><div class="event-preview">${p.rows.map(r=>`<div><b>${esc(this._date(r.at))} · ${esc(r.kind)} ${esc(r.ticker)} · ${esc(r.status)}</b><small>${esc(r.amount+" USD"+(r.quantity?" · "+r.quantity:""))}</small></div>`).join("")}</div>
+      <button class="refresh" data-act="csvpreview" ${!this._csvFiles.length||this._csvBusy||this._csvReading?"disabled":""}>${sv?"Förhandsgranska":"Preview"}</button>
+      ${p?`<p class="note">${esc(p.account)} · ${p.new_count} ${sv?"nya":"new"} · ${p.matched_count} ${sv?"matchade":"matched"}</p><div class="event-preview">${p.rows.map(r=>`<div><b>${esc(this._date(r.at))} · ${esc(this._kind(r.kind))} ${esc(r.ticker)} · ${esc(this._kind(r.status))}</b><small>${esc(r.amount+" USD"+(r.quantity?" · "+r.quantity:""))}</small></div>`).join("")}</div>
       ${p.flow_matches.map(f=>`<div class="note">${esc(f.usd_amount+" USD ↔ "+f.sek_amount+" SEK · "+f.reference)}</div>`).join("")}
       <label class="import-label"><span><input type="checkbox" data-csv="review" ${this._csvReviewed?"checked":""}> ${sv?"Jag bekräftar rätt konto, komplett historik, matchningar och att Total Amount är faktiskt debiterat/krediterat belopp inklusive avgifter. Avgiftsspecifikation saknas för nya rader.":"I confirm the account, complete history, matches and that Total Amount is actual cash movement including fees. Fee breakdown is absent for new rows."}</span></label>
       <button class="refresh" data-act="csvcommit" ${!this._csvReviewed||this._csvBusy?"disabled":""}>${sv?"Bokför granskad import":"Book reviewed import"}</button>`:""}
       ${this._csvMessage?`<p class="note">${esc(this._csvMessage)}</p>`:""}`:""}</div>`;
+    }
+    _referenceInput(e){
+      const el=e.target,key=el.dataset?.referenceKey,field=el.dataset?.reference;
+      if(!key||!["rate","observed","source","reviewed"].includes(field))return;
+      const d=this._referenceDrafts.get(key)||{};
+      d[field]=field==="reviewed"?el.checked:el.value;
+      if(field!=="reviewed"&&d.reviewed){d.reviewed=false;const check=Array.from(this.shadowRoot.querySelectorAll?.("[data-reference=reviewed]")||[]).find(x=>x.dataset.referenceKey===key);if(check)check.checked=false;const button=Array.from(this.shadowRoot.querySelectorAll?.("[data-act=referenceconfirm]")||[]).find(x=>x.dataset.value===key);if(button)button.disabled=true;}
+      this._referenceDrafts.set(key,d);
+      if(field==="reviewed")this._render();
+    }
+    async _confirmReference(key){
+      const d=this._referenceDrafts.get(key)||{};
+      if(this._referenceBusy||!d.reviewed||!d.rate||!d.observed||!d.source)return;
+      this._referenceBusy=true;this._referenceMessage="";this._render();
+      try{
+        await this._hass.callApi("POST","my_portfolio",{action:"confirm_historical_reference",data:{at:key,rate:d.rate.replace(",","."),observed_at:d.observed,reference:d.source,reviewed:true}});
+        this._referenceDrafts.delete(key);this._referenceMessage=this._lang==="sv"?"Kursunderlag sparat":"Reference saved";await this._load();
+      }catch(e){this._referenceMessage=this._errorText(e);}
+      finally{this._referenceBusy=false;this._render();}
+    }
+    _referencePanel(){
+      const times=this._data?.missing_reference_times||[],sv=this._lang==="sv";
+      if(!times.length&&!this._referenceMessage)return "";
+      return `<div class="section"><button class="section-toggle" data-act="references" aria-expanded="${this._referenceOpen}">${sv?"Historisk USD/SEK · saknade köp":"Historical USD/SEK · missing purchases"} · ${times.length}<span>${this._referenceOpen?"⌃":"⌄"}</span></button>${this._referenceOpen?`<p class="note">${sv?"Ange en dokumenterad USD/SEK-referenskurs observerad högst fyra dagar före köpet. Inte dagens kurs eller en faktisk växlingskurs. Samma kurs används för matchande insättning och köp.":"Enter a documented USD/SEK reference observed no more than four days before the purchase. Not today's rate or an executed exchange rate. The same rate applies to matching funding and purchase."}</p>${times.map(key=>{const d=this._referenceDrafts.get(key)||{};const field=(k,label,ph)=>`<label class="import-label">${label}<input type="text" data-reference="${k}" data-reference-key="${esc(key)}" value="${esc(d[k]||"")}" placeholder="${esc(ph)}" ${this._referenceBusy?"disabled":""}></label>`;return `<div class="import-panel"><b>${esc(this._date(key))} · ${esc(key)}</b>${field("rate",sv?"SEK per USD":"SEK per USD","10.1234")}${field("observed",sv?"Observationstid med tidszon":"Observation time with timezone","YYYY-MM-DDTHH:MM:SS+00:00")}${field("source",sv?"Källa och referens":"Source and reference","") }<label class="import-label"><span><input type="checkbox" data-reference="reviewed" data-reference-key="${esc(key)}" ${d.reviewed?"checked":""}> ${sv?"Jag bekräftar källa, kurs och observationstid.":"I confirm the source, rate and observation time."}</span></label><button class="refresh" data-act="referenceconfirm" data-value="${esc(key)}" ${!d.reviewed||this._referenceBusy?"disabled":""}>${sv?"Spara kursunderlag":"Save reference"}</button></div>`;}).join("")}${this._referenceMessage?`<p class="note">${esc(this._referenceMessage)}</p>`:""}`:""}</div>`;
     }
     _flowInput(e){
       const el=e.target,key=el.dataset?.flowKey,field=el.dataset?.flow;
@@ -276,7 +363,7 @@
       try{
         await this._hass.callApi("POST","my_portfolio",{action:"confirm_external_flow",data:{key,sek_amount:String(d.amount).replace(",","."),reference:d.reference,reviewed:true}});
         this._flowDrafts.delete(key);this._flowMessage=this._lang==="sv"?"Kapitalflödet verifierat":"External flow confirmed";await this._load();
-      }catch(e){this._flowMessage=(this._lang==="sv"?"Stoppad: ":"Blocked: ")+(e?.body?.error||e?.message||"Invalid request");}
+      }catch(e){this._flowMessage=(this._lang==="sv"?"Stoppad: ":"Blocked: ")+this._errorText(e);}
       finally{this._flowBusy=false;this._render();}
     }
     _flowPanel(){
@@ -284,7 +371,7 @@
       if(!flows.length&&!this._flowMessage)return "";
       return `<div class="section"><button class="section-toggle" data-act="flows" aria-expanded="${this._flowOpen}">${sv?"Historisk valuta · kapitalflöden":"Historical FX · external flows"} · ${flows.length}<span>${this._flowOpen?"⌃":"⌄"}</span></button>
       ${this._flowOpen?`<p class="note">${sv?"Ange faktiskt SEK-belopp från underlag för motsvarande USD-insättning/uttag. Dagens kurs används inte. Bekräftad evidens låses.":"Enter actual SEK amount evidenced for the matching USD deposit/withdrawal. Current FX is not used. Confirmed evidence is immutable."}</p>
-      ${flows.map(f=>{const d=this._flowDrafts.get(f.key)||{};return `<div class="import-panel"><b>${esc(this._date(f.at))} · ${esc(f.amount)} USD · ${esc(f.kind)}</b>
+      ${flows.map(f=>{const d=this._flowDrafts.get(f.key)||{};return `<div class="import-panel"><b>${esc(this._date(f.at))} · ${esc(f.amount)} USD · ${esc(this._kind(f.kind))}</b>
       <label class="import-label">${sv?"Verifierat SEK-belopp":"Verified SEK amount"}<input type="text" inputmode="decimal" data-flow="amount" data-flow-key="${esc(f.key)}" value="${esc(d.amount||"")}"></label>
       <label class="import-label">${sv?"Underlag/referens":"Evidence reference"}<input type="text" maxlength="160" data-flow="reference" data-flow-key="${esc(f.key)}" value="${esc(d.reference||"")}"></label>
       <label class="import-label"><span><input type="checkbox" data-flow="reviewed" data-flow-key="${esc(f.key)}" ${d.reviewed?"checked":""}> ${sv?"Jag bekräftar att beloppet tillhör exakt detta kapitalflöde.":"I confirm that this amount belongs to this exact external flow."}</span></label>
@@ -298,7 +385,7 @@
         const result=await this._hass.callApi("POST","my_portfolio",{action:commit?"revx_import_commit":"revx_import_preview",data:commit?{preview_token:this._revxPreview.preview_token,reviewed:true}:{}});
         if(commit){this._revxMessage=(this._lang==="sv"?"Bokförda nya händelser: ":"New journal events: ")+result.new_count;this._revxPreview=null;await this._load();}
         else this._revxPreview=result;
-      }catch(e){this._revxPreview=null;this._revxMessage=(this._lang==="sv"?"Import stoppad: ":"Import blocked: ")+(e?.body?.error||e?.message||"Invalid request");}
+      }catch(e){this._revxPreview=null;this._revxMessage=(this._lang==="sv"?"Import stoppad: ":"Import blocked: ")+this._errorText(e);}
       finally{this._revxBusy=false;this._revxReviewed=false;this._render();}
     }
     _revxPanel(){
@@ -315,7 +402,7 @@
       const sv=this._lang==="sv",p=this._ppPreview,disabled=this._ppBusy?"disabled":"";
       const summary=p?`<div class="metrics compact">${this._metric(sv?"Nya händelser":"New events",p.new_count)}${this._metric(sv?"Dubbletter":"Duplicates",p.duplicate_count)}${this._metric(sv?"Undantagna konton":"Skipped accounts",p.skipped_accounts)}${this._metric(sv?"Konton i import":"Accounts",p.accounts.length)}</div>
       ${p.securities.map(a=>`<label class="import-label"><b>${esc(a.name)} · ${esc(a.symbol)}</b><small>${esc(a.isin)} · ${esc(a.currency)}</small><select data-pp="map" data-security="${esc(a.id)}" ${disabled}><option value="">${sv?"Ej kopplad – saknar värdering":"Unmapped – no valuation"}</option>${(a.market_candidates||[]).map(id=>`<option value="${esc(id)}" ${this._ppMappings[a.id]===id?"selected":""}>${esc(id)}</option>`).join("")}</select></label>`).join("")}
-      <div class="event-preview">${p.events.map(e=>`<div><b>${esc(e.kind)} · ${esc(this._date(e.at))}</b><small>${e.postings.map(x=>esc(x.amount+" "+(p.securities.find(a=>"pp:"+a.id===x.asset)?.symbol||x.asset.replace("cash:",""))+" ("+x.role+")")).join(" · ")}</small></div>`).join("")}</div>
+      <div class="event-preview">${p.events.map(e=>`<div><b>${esc(this._kind(e.kind))} · ${esc(this._date(e.at))}</b><small>${e.postings.map(x=>esc(x.amount+" "+(p.securities.find(a=>"pp:"+a.id===x.asset)?.symbol||x.asset.replace("cash:",""))+" ("+this._kind(x.role)+")")).join(" · ")}</small></div>`).join("")}</div>
       <label class="import-label"><span><input type="checkbox" data-pp="review" ${this._ppReviewed?"checked":""}> ${sv?"Jag har kontrollerat konto, transaktioner, tidszon och eventuell dubbelimport.":"I reviewed the account, transactions, timezone and potential duplicate imports."}</span></label>
       <button class="refresh" data-act="ppcommit" ${!this._ppReviewed||this._ppBusy?"disabled":""}>${sv?"Bokför granskad import":"Book reviewed import"}</button>`:"";
       return `<div class="section"><button class="section-toggle" data-act="pp" aria-expanded="${this._ppOpen}">Portfolio Performance · ${sv?"Import":"Import"}<span>${this._ppOpen?"⌃":"⌄"}</span></button>
@@ -326,7 +413,7 @@
       ${this._ppMessage?`<p class="note">${esc(this._ppMessage)}</p>`:""}${summary}</div>`:""}</div>`;
     }
     _chips(list,selected,action){return list.map(x=>`<button class="chip ${x===selected?"active":""}" data-act="${action}" data-value="${esc(x)}" aria-pressed="${x===selected}">${esc(x)}</button>`).join("");}
-    _metric(label,value){return `<div class="metric"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;}
+    _metric(label,value,sign=null){return `<div class="metric"><span>${esc(label)}</span><b class="${numeric(sign)?(Number(sign)>0?"gain":Number(sign)<0?"loss":""):""}">${esc(value)}</b></div>`;}
     _row(r,index){
       const t=this._t,c=this._currency,open=this._expanded===(r.key||r.symbol);
       const reason={missing:t.unpriced,unmapped:t.unmapped,ambiguous:t.ambiguous,stale:t.staleQuote}[r.quote_status]||(!numeric(r.prices[c])?t.missingFx:"");
@@ -372,7 +459,7 @@
       .chart{margin:5px 0 8px}.chart svg{width:100%;height:130px;overflow:visible}.chart-labels{display:flex;justify-content:space-between;gap:6px;color:var(--muted);font-size:10px}.empty{padding:18px 8px;text-align:center;border-radius:10px;background:#142332;color:var(--muted);font-size:12px}
       .holding{border-bottom:1px solid #293d50}.holding:last-child{border-bottom:0}.holding-row{width:100%;padding:9px 0;text-align:left}.coin{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--coin) 22%,#142333);color:var(--coin);font-weight:800;font-size:15px}.identity{flex:1;min-width:0}.identity b,.rowvalue b{display:block;font-size:13px;overflow-wrap:anywhere}.identity small,.rowvalue small{display:block;line-height:1.35}.rowvalue{text-align:right;max-width:48%;font-variant-numeric:tabular-nums}.chev{color:var(--muted);font-size:15px}.holding-detail{background:#132231;border-radius:10px;padding:8px 10px;margin-bottom:8px}.signal{font-size:10px;font-weight:800;border-radius:5px;padding:4px 6px}.buy{background:#1f7450;color:white}.sell{background:#a63d4d;color:white}.hold{background:#516173;color:white}
       .allocation-bar{height:13px;display:flex;overflow:hidden;border-radius:7px;background:#233446;margin:12px 0}.allocation-bar span{height:100%}.allocation-list{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.allocation-list div{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px}.allocation-list i{height:8px;width:8px;border-radius:50%;flex:none}.allocation-list b{margin-left:auto}.footer{justify-content:space-between;font-size:11px;color:var(--muted);flex-wrap:wrap;margin-top:10px}.refresh{border-radius:8px;background:#26473f;padding:7px 10px;color:#bbf6d8;font-size:12px}.note{font-size:11px;color:var(--muted);line-height:1.4;margin:5px 0 0}.error{color:#ffb19a}.retry{background:#294359;padding:8px 12px;border-radius:8px;margin-top:8px}.small{width:100%;text-align:left;padding:9px 0;color:#aabed0;font-size:12px}.warning{color:#ffd694}
-      .basis-key{display:inline-block;width:25px;border-top:2px dashed #a2afbf;margin-right:6px;vertical-align:middle}.import-label input[type=text]{min-width:0;background:#213449;color:#e9f1fb;padding:8px;border:1px solid #3a526a;border-radius:8px}.gain{color:#48dfa0!important}.loss{color:#f06674!important}.period-change{display:flex;flex-direction:column;gap:3px;margin:6px 0}.period-change small{color:var(--muted);font-size:11px}.wideprice,.widescore{display:none}.import-panel{padding-top:10px}.import-label{display:grid;gap:4px;margin:9px 0;font-size:12px}.import-label input[type=file],.import-label select{max-width:100%;background:#213449;color:#e9f1fb;padding:8px;border:1px solid #3a526a;border-radius:8px}.event-preview{max-height:260px;overflow:auto}.event-preview div{border-bottom:1px solid #293d50;padding:7px}.event-preview b,.event-preview small{display:block}
+      .filepick{display:inline-flex;position:relative;cursor:pointer;overflow:hidden}.filepick:focus-within{outline:2px solid #9af4c8}.filepick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.filerow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;font-size:12px;overflow-wrap:anywhere}.txchips{margin:8px 0;flex-wrap:wrap}.txlist{max-height:420px}.basis-key{display:inline-block;width:25px;border-top:2px dashed #a2afbf;margin-right:6px;vertical-align:middle}.import-label input[type=text]{min-width:0;background:#213449;color:#e9f1fb;padding:8px;border:1px solid #3a526a;border-radius:8px}.gain{color:#48dfa0!important}.loss{color:#f06674!important}.period-change{display:flex;flex-direction:column;gap:3px;margin:6px 0}.period-change small{color:var(--muted);font-size:11px}.wideprice,.widescore{display:none}.import-panel{padding-top:10px}.import-label{display:grid;gap:4px;margin:9px 0;font-size:12px}.import-label input[type=file],.import-label select{max-width:100%;background:#213449;color:#e9f1fb;padding:8px;border:1px solid #3a526a;border-radius:8px}.event-preview{max-height:260px;overflow:auto}.event-preview div{border-bottom:1px solid #293d50;padding:7px}.event-preview b,.event-preview small{display:block}
       @container (min-width:700px){ha-card{padding:22px;max-width:1400px;margin:auto}.metrics:not(.compact){grid-template-columns:repeat(5,minmax(0,1fr))}.chart svg{height:220px}.holding-row{gap:16px}.wideprice,.widescore{display:block;text-align:right;flex:0 0 135px}.wideprice b,.widescore b{display:block;font-size:14px}.rowvalue{min-width:145px}.allocation-list{grid-template-columns:repeat(4,minmax(0,1fr))}.holding-detail .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.import-panel{max-width:850px}.chart-labels{font-size:12px}}
       @media(max-width:400px){ha-card{padding:12px}.chip{padding:4px 6px;font-size:11px}.header img{width:34px;height:34px}.chart svg{height:112px}.rowvalue b{font-size:12px}.signal{font-size:9px;padding:3px 4px}.holding-row{gap:5px}}
       </style>`;
@@ -393,7 +480,7 @@
         <div class="section-top"><span class="value-label">${esc(total.complete?t.total:t.partial)}</span><span class="badge ${d.balances_stale?"warn":""}">${esc(status)}</span></div>
         <div class="hero">${esc(this._money(value))}</div>${this._periodChange(historyPoints,this._period)}<div class="subline">${esc(t.current)}${!total.complete?` · ${total.priced_count}/${total.holding_count}`:""}</div>
         <div class="metrics">${this._metric(t.cash,this._money(total.cash))}${this._metric(t.holdings,String(rows.length))}
-        ${this._metric(t.cap,pmoney(perf.net_invested,perf.net_market_fx))}${this._metric(t.unrealizedHoldings,pmoney(perf.unrealized_holdings,perf.unrealized_market_fx))}${this._metric(t.totalResult,pmoney(perf.total_result,perf.total_market_fx))}</div><div class="note">${esc((perf.cash_flow_complete? (this._lang==="sv"?"Baserat på importerad aktiedepå och avstämd krypto":"Based on imported equity account and reconciled crypto"):t.pending)+coverage+(perf.market_fx?" · "+t.fxReference:""))}</div>
+        ${this._metric(t.cap,pmoney(perf.net_invested,perf.net_market_fx))}${this._metric(t.unrealizedHoldings,pmoney(perf.unrealized_holdings,perf.unrealized_market_fx),perf.unrealized_holdings)}${this._metric(t.totalResult,pmoney(perf.total_result,perf.total_market_fx)+(numeric(perf.total_result_pct)?" ("+(Number(perf.total_result_pct)>0?"+":"")+this._amount(perf.total_result_pct,2)+" %)":""),perf.total_result)}</div><div class="note">${esc((perf.cash_flow_complete? (this._lang==="sv"?"Baserat på importerad aktiedepå och avstämd krypto":"Based on imported equity account and reconciled crypto"):t.pending)+coverage+(perf.market_fx?" · "+t.fxReference:"")+(numeric(perf.total_result_pct)?(this._lang==="sv"?" · Resultat/nettoinsatt, ej TWR":" · Result/net invested, not TWR"):""))}</div>
         <div class="footer"><span>${esc(t.last)}: ${esc(this._date(d.balance_as_of))}</span><button class="refresh" data-act="manual" ${(!s.manual_balance_available||this._manualPending)?"disabled":""}>${esc(t.refresh)}</button></div>
         <div class="note">${esc(t.next)}: ${esc(s.manual_balance_available?t.ready:this._date(s.next_manual_balance_poll))}</div>${this._manualError?`<div class="note error">${esc(t.manualFail)}</div>`:""}
         <div class="section"><div class="section-top"><b>${esc(t.history)}</b><div class="chips">${this._chips(PERIODS,this._period,"period")}</div></div>
@@ -403,7 +490,7 @@
         ${small.length?`<button class="small" data-act="small" aria-expanded="${this._showSmall}">${this._showSmall?"⌃":"⌄"} ${esc(t.small)} (${small.length})</button>${this._showSmall?small.map(r=>this._row(r,rows.indexOf(r))).join(""):""}`:""}</div>
         <div class="section"><button class="section-toggle" data-act="allocation" aria-expanded="${this._showAllocation}">${esc(t.allocation)}<span>${this._showAllocation?"⌃":"⌄"}</span></button>${this._showAllocation?this._allocation(rows,total):""}</div>
         <div class="section"><button class="section-toggle" data-act="transactions" aria-expanded="${this._showTransactions}">${esc(t.transactions)} · ${esc(d.journal_event_count??0)}<span>${this._showTransactions?"⌃":"⌄"}</span></button>
-        ${this._showTransactions?`<div class="metrics compact">${this._metric(t.observed,d.inbox.unique_transactions??0)}${this._metric(t.booked,d.journal_event_count??0)}${this._metric(t.revisions,d.inbox.references_with_revisions??0)}${this._metric(this._lang==="sv"?"Bokförda Revolut X-köp":"Booked Revolut X purchases",d.inbox.booked_revx_purchases??0)}</div><p class="note">${esc(t.notBooked)}</p>${this._txList()}`:""}</div>${this._flowPanel()}${this._revxPanel()}${this._csvPanel()}${this._importPanel()}</ha-card>`;
+        ${this._showTransactions?`<div class="metrics compact">${this._metric(t.observed,d.inbox.unique_transactions??0)}${this._metric(t.booked,d.journal_event_count??0)}${this._metric(t.revisions,d.inbox.references_with_revisions??0)}${this._metric(this._lang==="sv"?"Bokförda Revolut X-köp":"Booked Revolut X purchases",d.inbox.booked_revx_purchases??0)}</div>${this._txList()}`:""}</div><div class="section"><button class="section-toggle" data-act="imports" aria-expanded="${this._importsOpen}">${this._lang==="sv"?"Import och kursunderlag":"Import and FX evidence"}<span>${this._importsOpen?"⌃":"⌄"}</span></button>${this._importsOpen?this._flowPanel()+this._referencePanel()+this._revxPanel()+this._csvPanel()+this._importPanel():""}</div></ha-card>`;
     }
   }
   class MyPortfolioCardEditor extends HTMLElement {

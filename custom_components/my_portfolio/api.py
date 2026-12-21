@@ -16,6 +16,36 @@ from .historical_fx import mi_path
 from .revolut_csv import preview as csv_preview
 
 
+def transaction_page(journal,offset,filter_kind):
+    from decimal import Decimal, localcontext
+    if filter_kind not in ("all","equity","crypto","deposit","withdrawal"):
+        raise InvalidJournal("Invalid transaction filter")
+    accounts={a["id"]:a["name"] for a in journal["accounts"]}
+    assets={a["id"]:a for a in journal["assets"]}
+    events=[]
+    for e in reversed(journal["events"]):
+        kinds={assets[p["asset"]]["kind"] for p in e["postings"]}
+        if filter_kind!="all" and filter_kind not in kinds and filter_kind!=e["kind"]:
+            continue
+        events.append(e)
+    offset=min(offset,max(0,((len(events)-1)//50)*50))
+    rows=[]
+    for e in events[offset:offset+50]:
+        postings=[{"account":accounts[p["account"]],"asset":assets[p["asset"]]["symbol"],
+                   "kind":assets[p["asset"]]["kind"],"amount":p["amount"],"role":p["role"]} for p in e["postings"]]
+        net=[]
+        if e["kind"]=="buy":
+            for p in e["postings"]:
+                a=assets[p["asset"]]
+                if a["kind"]!="cash" and p["role"]=="principal" and Decimal(p["amount"])>0:
+                    with localcontext() as ctx:
+                        ctx.prec=80
+                        amount=sum((Decimal(x["amount"]) for x in e["postings"] if x["asset"]==p["asset"] and x["account"]==p["account"]),Decimal(0))
+                    net.append({"asset":a["symbol"],"amount":str(amount)})
+        rows.append({"at":e["at"],"kind":e["kind"],"source":e["source"],"postings":postings,"net_received":net})
+    return {"count":len(events),"offset":offset,"filter":filter_kind,"rows":rows}
+
+
 class PortfolioView(HomeAssistantView):
     url = "/api/my_portfolio"
     name = "api:my_portfolio"
@@ -86,12 +116,7 @@ class PortfolioView(HomeAssistantView):
                 offset=int(request.query.get("offset",0))
                 if not 0<=offset<=1000000:
                     raise InvalidJournal("Invalid offset")
-                accounts={a["id"]:a["name"] for a in journal["accounts"]}
-                assets={a["id"]:a["symbol"] for a in journal["assets"]}
-                events=list(reversed(journal["events"]))
-                data={"count":len(events),"offset":offset,"rows":[{"at":e["at"],"kind":e["kind"],"source":e["source"],
-                        "postings":[{"account":accounts[p["account"]],"asset":assets[p["asset"]],"amount":p["amount"],"role":p["role"]} for p in e["postings"]]}
-                        for e in events[offset:offset+50]]}
+                data=transaction_page(journal,offset,request.query.get("filter","all"))
             elif view == "history":
                 data = await hass.async_add_executor_job(
                     lambda: ledger.history(limit=int(request.query.get("limit", 100)),
@@ -148,6 +173,13 @@ class PortfolioView(HomeAssistantView):
                         available.setdefault(ticker,set()).add(mid)
                 journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
                 result=await hass.async_add_executor_job(csv_preview,ledger,d["files"],d["timezone"],d["mappings"],available,journal,d.get("preview_token"),d.get("reviewed",False),runtime.historical_fx)
+                return self._response(result)
+            if body["action"] == "confirm_historical_reference":
+                d=body["data"]
+                if not isinstance(d,dict) or set(d)!={"at","rate","observed_at","reference","reviewed"} or d["reviewed"] is not True:
+                    raise InvalidJournal("Explicit review required")
+                journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
+                result=await hass.async_add_executor_job(runtime.historical_fx.confirm_reference,journal,d["at"],d["rate"],d["observed_at"],d["reference"],datetime.now(timezone.utc))
                 return self._response(result)
             if body["action"] == "confirm_external_flow":
                 d=body["data"]

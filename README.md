@@ -2,7 +2,14 @@
 
 Independent Home Assistant portfolio manager, companion to MarketInsights. Actual transactions only; no simulated executions, trading or broker order interface.
 
-**Development status:** 2026.12.0b9 reviewed Revolut statement import and journal history on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+**Development status:** 2026.12.0b10 transaction filters, reference FX review and import UX on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+
+## b10
+- Show signed result colors and simple total result / net invested percentage, only when complete and net capital is positive. This is not TWR or XIRR.
+- Filter the private journal before pagination, show principal, net received quantity and fees separately; existing journal entries remain immutable.
+- Group import workflows in a collapsed section. Add CSV files successively, remove individual files, prevent duplicate content and invalidate old previews on changes. Localized common errors and event names.
+- Optional reviewed historical USD/SEK reference for missing Revolut X SEK purchase/funding events at the same timestamp. Requires a documented source and timezone-aware observation no more than four days before the transaction. This is a market reference, not execution FX; no provider calls, fabricated rates or overwrite of existing evidence.
+- [b10 acceptance guide](docs/b10-acceptance.md).
 
 ## b9
 - Reviewed Revolut equity statement CSV import, with exact format detection, existing PP transaction reconciliation, duplicate protection and explicit review before booking. Import complete trading account statements, not isolated partial reports.

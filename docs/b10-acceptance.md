@@ -1,0 +1,10 @@
+# b10 acceptance
+
+Back up local private data. Upgrade via HACS after beta publication, restart HA and hard refresh the dashboard. The frontend resource URL remains unchanged.
+
+- Verify journal event count, aggregate values and the historical FX coverage remain unchanged after upgrade. Complete results display green/red with result divided by positive net invested capital; this is not time-weighted return.
+- Open Transactions and compare All, Equity, Crypto, Deposits, Withdrawals. Filters operate on all booked events before pagination. Crypto purchases display gross principal, net quantity and fee; compare net quantity with broker balances. Date-only Portfolio Performance cash flows are displayed as dates.
+- Open Import and FX evidence. Add complete Revolut trading and bank CSVs one at a time; each remains visible until removed, duplicate content is ignored, and changing the selection invalidates the previous preview and review. Repeat the existing match-only import preview; expect zero new journal events.
+- For missing historical USD/SEK references, the import section lists the exact UTC purchase/funding timestamp. Use a documented historical SEK-per-USD rate and its actual timezone-aware observation timestamp, no later than the event and no more than four days earlier. Never use current FX, a guessed observation time or an undocumented rate. If the necessary evidence is not available, leave it blank.
+- Review the source and rate before saving. One reference covers matching Revolut X SEK funding and purchase events at the same instant, without changing ledger amounts. The immutable reference store survives restarts; conflicting existing values are rejected. The result remains approximate in USD when it uses reference FX. No provider download or new polling is introduced.
+- Recheck dashboard_status for coverage, restart HA and repeat. No external trade API, MarketInsights changes, or automatic booking are introduced. Unknown backend errors retain their technical detail after a localized prefix.

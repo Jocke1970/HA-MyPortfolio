@@ -55,6 +55,7 @@ def summary(journal,balances,status,inbox,rows,totals,evidence,now):
                        "unrealized_holdings":str(unrealized) if pnl_complete else None,
                        "basis_count":len(known),"security_count":len(securities),
                        "total_result":str(total) if total is not None else None,
+                       "total_result_pct":str(total/net*100) if total is not None and net>0 else None,
                        "market_fx":estimated or any(b.get("market_fx") for b in known),
                        "net_market_fx":estimated,"unrealized_market_fx":any(b.get("market_fx") for b in known),
                        "total_market_fx":estimated,
