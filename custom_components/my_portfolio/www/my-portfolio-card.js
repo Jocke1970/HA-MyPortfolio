@@ -1,7 +1,7 @@
-/* HA-MyPortfolio Premium b8. No third-party scripts or client-side credentials. */
+/* HA-MyPortfolio Premium b9. No third-party scripts or client-side credentials. */
 (() => {
   "use strict";
-  const VERSION = "2026.12.0b8";
+  const VERSION = "2026.12.0b9";
   const PERIODS = ["24H","7D","30D","90D","YTD","1Y","ALL"];
   const ASSET_PERIODS = {"24H":24,"7D":168,"30D":720,"1Y":8760};
   const I18N = {
@@ -79,6 +79,8 @@
       this._filter="all"; this._ppOpen=false; this._ppXml=null; this._ppTimezone="Europe/Stockholm"; this._ppMappings={}; this._ppPreview=null; this._ppBusy=false; this._ppReviewed=false; this._ppMessage="";
       this._revxOpen=false;this._revxPreview=null;this._revxReviewed=false;this._revxBusy=false;this._revxMessage="";
       this._flowOpen=false;this._flowDrafts=new Map();this._flowMessage="";this._flowBusy=false;
+      this._csvOpen=false;this._csvFiles=[];this._csvNames=[];this._csvPreview=null;this._csvReviewed=false;this._csvBusy=false;this._csvMessage="";this._csvTimezone="Europe/Stockholm";
+      this._txPage=null;this._txBusy=false;this._txOffset=0;
       this._assetCharts=new Map(); this._request=0; this._historyRequest=0; this._loading=false;
       this._history=null; this._lastLoad=0; this._data=null; this._error=null; this._manualError=false;
       this.shadowRoot.addEventListener("click", e=>this._click(e));
@@ -129,7 +131,7 @@
         if(!data?.totals||!Array.isArray(data.holdings))throw Error("Invalid response");
         this._data=data; this._lastLoad=Date.now();
         if(this._expanded&&!data.holdings.some(r=>(r.key||r.symbol)===this._expanded))this._expanded=null;
-        this._loadHistory();this._loadAsset();
+        this._loadHistory();this._loadAsset();if(this._showTransactions)this._loadTx(this._txOffset);
       }catch(e){if(n===this._request){this._error=this._t.error;this._data=null;}}
       finally{if(n===this._request){this._loading=false;this._render();}}
     }
@@ -172,7 +174,11 @@
       if(action==="holding"){this._expanded=this._expanded===v?null:v;this._loadAsset();}
       if(action==="small")this._showSmall=!this._showSmall;
       if(action==="allocation")this._showAllocation=!this._showAllocation;
-      if(action==="transactions")this._showTransactions=!this._showTransactions;
+      if(action==="transactions"){this._showTransactions=!this._showTransactions;if(this._showTransactions)this._loadTx(0);}
+      if(action==="txpage")this._loadTx(Number(v));
+      if(action==="csv")this._csvOpen=!this._csvOpen;
+      if(action==="csvpreview")this._reviewCsv(false);
+      if(action==="csvcommit")this._reviewCsv(true);
       if(action==="retry")this._load();
       if(action==="filter"){this._filter=v;this._expanded=null;}
       if(action==="pp")this._ppOpen=!this._ppOpen;
@@ -189,6 +195,13 @@
     async _change(e){
       const el=e.target;
       if(el.dataset.flow){this._flowInput(e);return;}
+      if(el.dataset.csv==="files"){
+        const files=Array.from(el.files||[]);this._csvPreview=null;this._csvReviewed=false;this._csvMessage="";
+        if(!files.length||files.length>6||files.reduce((n,f)=>n+f.size,0)>512*1024){this._csvFiles=[];this._csvNames=[];this._csvMessage="Invalid CSV file size/count";this._render();return;}
+        this._csvNames=files.map(f=>f.name);this._csvFiles=await Promise.all(files.map(f=>f.text()));this._render();return;
+      }
+      if(el.dataset.csv==="tz"){this._csvTimezone=el.value;this._csvPreview=null;this._csvReviewed=false;this._render();return;}
+      if(el.dataset.csv==="review"){this._csvReviewed=el.checked;this._render();return;}
       if(el.dataset.revx==="review"){this._revxReviewed=el.checked;this._render();return;}
       if(el.dataset.pp==="file"){
         const f=el.files?.[0];this._ppPreview=null;this._ppReviewed=false;this._ppMappings={};this._ppMessage="";
@@ -209,6 +222,44 @@
         else{this._ppPreview=result;this._ppReviewed=false;}
       }catch(e){this._ppMessage=(this._lang==="sv"?"Import stoppad: ":"Import stopped: ")+(e?.body?.error||e?.message||"Invalid request");}
       finally{this._ppBusy=false;this._render();}
+    }
+    async _loadTx(offset){
+      if(this._txBusy||!this._hass)return;
+      this._txBusy=true;
+      try{this._txPage=await this._hass.callApi("GET",`my_portfolio?view=journal_transactions&offset=${Math.max(0,offset)}`);this._txOffset=this._txPage.offset||0;}
+      catch(e){this._txPage=null;}
+      finally{this._txBusy=false;this._render();}
+    }
+    _txList(){
+      const p=this._txPage,sv=this._lang==="sv";
+      if(!p||!Array.isArray(p.rows))return this._txBusy?`<p class="note">${esc(this._t.loading)}</p>`:"";
+      const names=sv?{deposit:"Insättning",withdrawal:"Uttag",buy:"Köp",sell:"Sälj",fee:"Avgift",dividend:"Utdelning"}:{deposit:"Deposit",withdrawal:"Withdrawal",buy:"Buy",sell:"Sell",fee:"Fee",dividend:"Dividend"};
+      return `<div class="event-preview">${p.rows.map(e=>`<div><b>${esc(this._date(e.at))} · ${esc(names[e.kind]||e.kind)} · ${esc(e.postings[0]?.account||"")}</b><small>${e.postings.map(x=>esc(x.amount+" "+x.asset+(x.role!=="principal"?" ("+x.role+")":""))).join(" · ")}</small></div>`).join("")}</div><div class="footer"><button class="chip" data-act="txpage" data-value="${Math.max(0,p.offset-50)}" ${p.offset===0||this._txBusy?"disabled":""}>◀</button><span>${p.count? p.offset+1:0}–${Math.min(p.offset+50,p.count)} / ${p.count}</span><button class="chip" data-act="txpage" data-value="${p.offset+50}" ${p.offset+50>=p.count||this._txBusy?"disabled":""}>▶</button></div>`;
+    }
+    async _reviewCsv(commit){
+      if(this._csvBusy||!this._csvFiles.length||!this._hass||commit&&(!this._csvReviewed||!this._csvPreview))return;
+      this._csvBusy=true;this._csvMessage="";this._render();
+      try{
+        const data={files:this._csvFiles,timezone:this._csvTimezone,mappings:{}};
+        if(commit){data.preview_token=this._csvPreview.preview_token;data.reviewed=true;}
+        const result=await this._hass.callApi("POST","my_portfolio",{action:commit?"revolut_csv_commit":"revolut_csv_preview",data});
+        if(commit){this._csvMessage=(this._lang==="sv"?"Import klar: ":"Import complete: ")+result.new_count+" / "+result.matched_count+(result.flow_status==="retry_required"?" · FX evidence: retry import":"");this._csvPreview=null;this._csvFiles=[];this._csvNames=[];await this._load();}
+        else this._csvPreview=result;
+      }catch(e){this._csvPreview=null;this._csvMessage=(this._lang==="sv"?"Import stoppad: ":"Import blocked: ")+(e?.body?.error||e?.message||"Invalid request");}
+      finally{this._csvBusy=false;this._csvReviewed=false;this._render();}
+    }
+    _csvPanel(){
+      const sv=this._lang==="sv",p=this._csvPreview;
+      return `<div class="section"><button class="section-toggle" data-act="csv" aria-expanded="${this._csvOpen}">Revolut · CSV ${sv?"aktier":"equities"}<span>${this._csvOpen?"⌃":"⌄"}</span></button>
+      ${this._csvOpen?`<p class="note">${sv?"Välj komplett aktiekontoutdrag och valfria SEK/USD-kontoutdrag tillsammans. PNL-rapporten bokförs inte på nytt. Endast lokala filer.":"Choose a complete trading account statement and optional SEK/USD bank statements together. PNL reports are not booked again. Local files only."}</p>
+      <label class="import-label">CSV<input type="file" accept=".csv,text/csv" multiple data-csv="files" ${this._csvBusy?"disabled":""}></label><div class="note">${esc(this._csvNames.join(" · "))}</div>
+      <label class="import-label">${sv?"Bankutdragets tidszon":"Bank statement timezone"}<select data-csv="tz"><option value="Europe/Stockholm" ${this._csvTimezone==="Europe/Stockholm"?"selected":""}>Europe/Stockholm</option><option value="UTC" ${this._csvTimezone==="UTC"?"selected":""}>UTC</option></select></label>
+      <button class="refresh" data-act="csvpreview" ${!this._csvFiles.length||this._csvBusy?"disabled":""}>${sv?"Förhandsgranska":"Preview"}</button>
+      ${p?`<p class="note">${esc(p.account)} · ${p.new_count} ${sv?"nya":"new"} · ${p.matched_count} ${sv?"matchade":"matched"}</p><div class="event-preview">${p.rows.map(r=>`<div><b>${esc(this._date(r.at))} · ${esc(r.kind)} ${esc(r.ticker)} · ${esc(r.status)}</b><small>${esc(r.amount+" USD"+(r.quantity?" · "+r.quantity:""))}</small></div>`).join("")}</div>
+      ${p.flow_matches.map(f=>`<div class="note">${esc(f.usd_amount+" USD ↔ "+f.sek_amount+" SEK · "+f.reference)}</div>`).join("")}
+      <label class="import-label"><span><input type="checkbox" data-csv="review" ${this._csvReviewed?"checked":""}> ${sv?"Jag bekräftar rätt konto, komplett historik, matchningar och att Total Amount är faktiskt debiterat/krediterat belopp inklusive avgifter. Avgiftsspecifikation saknas för nya rader.":"I confirm the account, complete history, matches and that Total Amount is actual cash movement including fees. Fee breakdown is absent for new rows."}</span></label>
+      <button class="refresh" data-act="csvcommit" ${!this._csvReviewed||this._csvBusy?"disabled":""}>${sv?"Bokför granskad import":"Book reviewed import"}</button>`:""}
+      ${this._csvMessage?`<p class="note">${esc(this._csvMessage)}</p>`:""}`:""}</div>`;
     }
     _flowInput(e){
       const el=e.target,key=el.dataset?.flowKey,field=el.dataset?.flow;
@@ -252,13 +303,13 @@
     }
     _revxPanel(){
       const sv=this._lang==="sv",p=this._revxPreview,disabled=this._revxBusy?"disabled":"";
-      return `<div class="section"><button class="section-toggle" data-act="revx" aria-expanded="${this._revxOpen}">Revolut X · ${sv?"Startimport":"Initial import"}<span>${this._revxOpen?"⌃":"⌄"}</span></button>
-      ${this._revxOpen?`<p class="note">${sv?"Granskad engångsimport av externa fiatköp. Ingen automatisk bokföring. Äldre historik ingår inte.":"Reviewed initial import of external fiat purchases. No automatic booking. Earlier history is excluded."}</p>
+      return `<div class="section"><button class="section-toggle" data-act="revx" aria-expanded="${this._revxOpen}">Revolut X · ${sv?"Transaktionsimport":"Transaction import"}<span>${this._revxOpen?"⌃":"⌄"}</span></button>
+      ${this._revxOpen?`<p class="note">${sv?"Granskad import av externa fiatköp, även nya köp efter startimport. Ingen automatisk bokföring.":"Reviewed import of external fiat purchases, including new purchases after initial import. No automatic booking."}</p>
       <button class="refresh" data-act="revxpreview" ${disabled}>${sv?"Förhandsgranska":"Preview"}</button>
       ${this._revxMessage?`<p class="note">${esc(this._revxMessage)}</p>`:""}
       ${p?`<p class="note">${esc(this._date(new Date(p.start_ms).toISOString()))} – ${esc(this._date(new Date(p.end_ms).toISOString()))} · ${esc(p.new_count)} ${sv?"nya händelser":"new events"}</p><div class="event-preview">${p.purchases.map(r=>`<div><b>${esc(this._date(r.at))} · ${esc(r.symbol)}</b><small>${esc(r.paid+" "+r.currency+" → "+r.received+" "+r.symbol)} · ${sv?"avgift":"fee"}: ${esc(r.fee+" "+r.symbol)}</small></div>`).join("")}</div>
-      <label class="import-label"><span><input type="checkbox" data-revx="review" ${this._revxReviewed?"checked":""}> ${sv?"Jag bekräftar nollsaldo vid periodstart, att redovisad mottagen mängd är efter avgift, att debiterat fiatbelopp är total kostnad och att köpen inte redan bokförts i annan portföljhistorik.":"I confirm zero opening balance, received amounts net of fees, source fiat debits as total cost, and no overlapping booked history."}</span></label>
-      <button class="refresh" data-act="revxcommit" ${!this._revxReviewed||this._revxBusy?"disabled":""}>${sv?"Bokför granskad startimport":"Book reviewed initial import"}</button>`:""}`:""}</div>`;
+      <label class="import-label"><span><input type="checkbox" data-revx="review" ${this._revxReviewed?"checked":""}> ${p.incremental?(sv?"Jag bekräftar att tidigare bokförda köp är korrekta och att nya köp har nettomängd efter avgift, debiterat fiatbelopp som total kostnad och inte redan bokförts.":"I confirm the existing booked purchases and the new net received quantities, total fiat cost and no duplicate booking."):(sv?"Jag bekräftar nollsaldo vid periodstart, att redovisad mottagen mängd är efter avgift, att debiterat fiatbelopp är total kostnad och att köpen inte redan bokförts i annan portföljhistorik.":"I confirm zero opening balance, received amounts net of fees, source fiat debits as total cost, and no overlapping booked history.")}</span></label>
+      <button class="refresh" data-act="revxcommit" ${!this._revxReviewed||this._revxBusy?"disabled":""}>${sv?"Bokför granskad import":"Book reviewed import"}</button>`:""}`:""}</div>`;
     }
     _importPanel(){
       const sv=this._lang==="sv",p=this._ppPreview,disabled=this._ppBusy?"disabled":"";
@@ -289,7 +340,7 @@
       const chart=plot?.loading?"":graph(plot?.points,this._locale,c,this._assetPeriod==="1Y"?3*3600000:90*60000,r.cost_basis?.timeline||[],t,r.kind);
       return `<div class="holding"><button class="holding-row" data-act="holding" data-value="${esc(r.key||r.symbol)}" aria-expanded="${open}">
         <span class="coin" style="--coin:${PALETTE[index%PALETTE.length]}">${esc(SYM[r.symbol]||r.symbol.slice(0,3))}</span>
-        <span class="identity"><b>${esc(r.name)}</b><small>${esc(r.symbol)} · ${esc(this._amount(r.quantity,12))}</small>${r.origin==="pp"?`<small>${esc(r.account||"PP")} · PP</small>`:""}</span>
+        <span class="identity"><b>${esc(r.name)}</b><small>${esc(r.symbol)} · ${esc(this._amount(r.quantity,12))}</small>${(r.origin==="pp"||r.origin==="revstock")?`<small>${esc(r.account||"Revolut")} · ${r.origin==="pp"?"PP":"CSV"}</small>`:""}</span>
         ${signal?`<span class="signal ${signal.toLowerCase()}">${signal}</span>`:""}
         <span class="wideprice"><small>${esc(t.price)}</small><b>${esc(this._money(r.prices[c],r.kind))}</b></span><span class="widescore"><small>${esc(t.score)} / ${esc(t.risk)}</small><b>${esc(numeric(a.market_score)?this._amount(a.market_score,1):"—")} / ${esc(numeric(a.risk_score)?this._amount(a.risk_score,1):"—")}</b></span><span class="rowvalue"><b>${esc(this._money(r.values[c]))}</b><small>${esc(reason||pct)}</small>${numeric(basis?.unrealized)?`<small class="${Number(basis.unrealized)>0?"gain":Number(basis.unrealized)<0?"loss":""}">${esc(basisText+this._money(basis.unrealized))} · ${esc(this._amount(basis.unrealized_pct,2))}%</small>`:""}</span><span class="chev">${open?"⌃":"⌄"}</span>
       </button>${open?`<div class="holding-detail"><div class="metrics compact">
@@ -351,8 +402,8 @@
         ${visible.length?main.map(r=>this._row(r,rows.indexOf(r))).join(""):`<div class="empty">${esc(d.balances_available?t.noHoldings:t.noBalance)}</div>`}
         ${small.length?`<button class="small" data-act="small" aria-expanded="${this._showSmall}">${this._showSmall?"⌃":"⌄"} ${esc(t.small)} (${small.length})</button>${this._showSmall?small.map(r=>this._row(r,rows.indexOf(r))).join(""):""}`:""}</div>
         <div class="section"><button class="section-toggle" data-act="allocation" aria-expanded="${this._showAllocation}">${esc(t.allocation)}<span>${this._showAllocation?"⌃":"⌄"}</span></button>${this._showAllocation?this._allocation(rows,total):""}</div>
-        <div class="section"><button class="section-toggle" data-act="transactions" aria-expanded="${this._showTransactions}">${esc(t.transactions)} · ${esc(d.inbox.unique_transactions??0)}<span>${this._showTransactions?"⌃":"⌄"}</span></button>
-        ${this._showTransactions?`<div class="metrics compact">${this._metric(t.observed,d.inbox.unique_transactions??0)}${this._metric(t.booked,d.journal_event_count??0)}${this._metric(t.revisions,d.inbox.references_with_revisions??0)}${this._metric(this._lang==="sv"?"Bokförda Revolut X-köp":"Booked Revolut X purchases",d.inbox.booked_revx_purchases??0)}</div><p class="note">${esc(t.notBooked)}</p>`:""}</div>${this._flowPanel()}${this._revxPanel()}${this._importPanel()}</ha-card>`;
+        <div class="section"><button class="section-toggle" data-act="transactions" aria-expanded="${this._showTransactions}">${esc(t.transactions)} · ${esc(d.journal_event_count??0)}<span>${this._showTransactions?"⌃":"⌄"}</span></button>
+        ${this._showTransactions?`<div class="metrics compact">${this._metric(t.observed,d.inbox.unique_transactions??0)}${this._metric(t.booked,d.journal_event_count??0)}${this._metric(t.revisions,d.inbox.references_with_revisions??0)}${this._metric(this._lang==="sv"?"Bokförda Revolut X-köp":"Booked Revolut X purchases",d.inbox.booked_revx_purchases??0)}</div><p class="note">${esc(t.notBooked)}</p>${this._txList()}`:""}</div>${this._flowPanel()}${this._revxPanel()}${this._csvPanel()}${this._importPanel()}</ha-card>`;
     }
   }
   class MyPortfolioCardEditor extends HTMLElement {

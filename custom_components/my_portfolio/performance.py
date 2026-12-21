@@ -7,7 +7,7 @@ CURRENCIES=("SEK","USD")
 
 
 def summary(journal,balances,status,inbox,rows,totals,evidence,now):
-    accounts={a["id"] for a in journal.get("accounts",[]) if a["id"].startswith("pp:") or a["id"]=="revx:book"}
+    accounts={a["id"] for a in journal.get("accounts",[]) if a["id"].startswith("pp:") or a["id"] in ("revx:book","revstock:book")}
     assets={a["id"]:a for a in journal.get("assets",[])}
     events=[e for e in journal.get("events",[]) if any(p["account"] in accounts for p in e["postings"])]
     # Only current tracked accounts are counted, never Championship/manual unrelated accounts.
@@ -36,7 +36,7 @@ def summary(journal,balances,status,inbox,rows,totals,evidence,now):
                     continue
                 value,reference=converted(p,e,c,evidence)
                 if value is None:
-                    if c=="SEK" and p["asset"]=="cash:USD" and e["source"]=="portfolio_performance":
+                    if c=="SEK" and p["asset"]=="cash:USD" and e["source"] in ("portfolio_performance","revolut_trading_csv"):
                         missing.append({"key":event_key(e),"at":e["at"],"kind":e["kind"],"amount":p["amount"],"currency":"USD"})
                     continue
                 count+=1

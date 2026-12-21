@@ -2,7 +2,14 @@
 
 Independent Home Assistant portfolio manager, companion to MarketInsights. Actual transactions only; no simulated executions, trading or broker order interface.
 
-**Development status:** 2026.12.0b8 historical FX evidence and scoped results on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+**Development status:** 2026.12.0b9 reviewed Revolut statement import and journal history on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+
+## b9
+- Reviewed Revolut equity statement CSV import, with exact format detection, existing PP transaction reconciliation, duplicate protection and explicit review before booking. Import complete trading account statements, not isolated partial reports.
+- Match actual SEK funding evidence from Revolut bank statements (including paired USD currency exchanges). Preserve existing historical evidence without rewriting journal events. P/L statement CSVs are report-only.
+- Paginated local transaction journal, including deposits, purchases, and other existing booked events.
+- Extend reviewed Revolut X import to incremental completed external fiat purchases, with persistent evidence and whole-account balance reconciliation; no unattended booking.
+- [b9 acceptance guide](docs/b9-acceptance.md).
 
 ## b8
 - Read existing MarketInsights USD/SEK observations in SQLite read-only mode. Select only prior observations and receipts within the 60-minute causal window; persist immutable reference evidence separately from transaction history. No additional provider calls or fabricated FX.

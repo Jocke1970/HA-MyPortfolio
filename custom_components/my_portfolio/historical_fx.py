@@ -33,9 +33,9 @@ def mi_path(hass):
 
 def eligible(event, asset):
     # PP cash deposit timestamps are date-only/manual records, NOT bank-time proof.
-    if event["source"]=="portfolio_performance" and event["kind"] not in ("buy","sell"):
+    if event["source"] in ("portfolio_performance","revolut_trading_csv") and event["kind"] not in ("buy","sell"):
         return False
-    return event["source"] in ("portfolio_performance","revolut_x") and asset in ("cash:SEK","cash:USD")
+    return event["source"] in ("portfolio_performance","revolut_x","revolut_trading_csv") and asset in ("cash:SEK","cash:USD")
 
 
 def prior_quote(db, at):
@@ -101,7 +101,7 @@ class HistoricalFX:
     def confirm_flow(self,journal,key,sek_amount,reference):
         # Actual amount, not a fictional rate or exact time on a date-only PP deposit.
         e=next((x for x in journal.get("events",[]) if event_key(x)==key),None)
-        if not e or e["source"]!="portfolio_performance" or e["kind"] not in ("deposit","withdrawal") or len(e["postings"])!=1:
+        if not e or e["source"] not in ("portfolio_performance","revolut_trading_csv") or e["kind"] not in ("deposit","withdrawal") or len(e["postings"])!=1:
             raise InvalidJournal("Unsupported external flow")
         p=e["postings"][0]
         if p["asset"]!="cash:USD" or p["role"]!="principal":
@@ -118,6 +118,33 @@ class HistoricalFX:
                 raise InvalidJournal("Existing flow evidence differs; explicit correction workflow required")
             db.execute("INSERT OR IGNORE INTO external_flow VALUES (?,?)",(key,payload))
         return {"confirmed":True,"duplicate":old is not None}
+
+    def match_flows(self,journal,matches,*,preview):
+        events={event_key(e):e for e in journal.get("events",[])}
+        with closing(self.connect()) as db,db:
+            db.execute("BEGIN IMMEDIATE")
+            inserted=0
+            for m in matches:
+                e=events.get(m["key"])
+                if not e or e["source"] not in ("portfolio_performance","revolut_trading_csv") or e["kind"]!="deposit" or len(e["postings"])!=1:
+                    raise InvalidJournal("Matched cash flow no longer exists")
+                p=e["postings"][0]
+                if p["asset"]!="cash:USD" or Decimal(p["amount"])!=Decimal(m["usd_amount"]):
+                    raise InvalidJournal("Matched cash flow differs from journal")
+                amount=Decimal(decimal_text(m["sek_amount"]))
+                if amount<=0:
+                    raise InvalidJournal("Invalid matched SEK amount")
+                old=db.execute("SELECT payload FROM external_flow WHERE event_key=?",(m["key"],)).fetchone()
+                if old:
+                    if Decimal(json.loads(old[0])["sek_amount"])!=amount:
+                        raise InvalidJournal("Existing SEK evidence differs; independent review required")
+                    continue
+                payload=json.dumps({"sek_amount":str(amount),"reference":m["reference"],"method":"matched_bank_cash_flow"},sort_keys=True)
+                db.execute("INSERT INTO external_flow VALUES (?,?)",(m["key"],payload))
+                inserted+=1
+            if preview:
+                db.rollback()
+        return inserted
 
 
 def converted(post,event,target,evidence):

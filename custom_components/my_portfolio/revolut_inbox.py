@@ -45,6 +45,14 @@ class Inbox:
         return {"unique_transactions": count, "evidence_versions": versions,
                 "references_with_revisions": conflicts, "journal_booking": "blocked_pending_verification"}
 
+    def booking_summary(self):
+        # Private internal set, derived in one consistent read. Never included in status API.
+        with closing(self.connect()) as db,db:
+            db.execute("BEGIN")
+            refs=list(db.execute("SELECT reference,COUNT(*) FROM evidence GROUP BY reference"))
+        return {"unique_transactions":len(refs),"references_with_revisions":sum(n>1 for _,n in refs),
+                "references":{r for r,_ in refs}}
+
     def page(self, limit=100, offset=0):
         if not 1 <= limit <= 500 or not 0 <= offset <= 1000000:
             raise ValueError("Invalid inbox page")

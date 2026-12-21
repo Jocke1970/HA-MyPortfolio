@@ -13,6 +13,7 @@ from .dashboard import build_dashboard, market_states
 from .pp_import import preview as pp_preview
 from .revx_import import preview as revx_import_preview
 from .historical_fx import mi_path
+from .revolut_csv import preview as csv_preview
 
 
 class PortfolioView(HomeAssistantView):
@@ -64,7 +65,7 @@ class PortfolioView(HomeAssistantView):
                             "performance_coverage":{c:{k:v for k,v in p.items() if k in ("basis_count","security_count","net_flow_count","flow_count","cash_flow_complete","scope_complete","market_fx")} for c,p in data["performance_summary"].items()}}
             elif view == "valuation_history":
                 journal = await hass.async_add_executor_job(ledger.snapshot)
-                scope = "combined" if any(a["id"].startswith("pp:") for a in journal["accounts"]) else "revolut_x"
+                scope = "combined" if any(a["id"].startswith("pp:") or a["id"]=="revstock:book" for a in journal["accounts"]) else "revolut_x"
                 data = await hass.async_add_executor_job(runtime.valuations.history,
                     request.query.get("period","7D"), request.query.get("currency","SEK"), datetime.now(timezone.utc), scope)
             elif view == "revolut_x_preview":
@@ -80,6 +81,17 @@ class PortfolioView(HomeAssistantView):
                 data = fee_diagnostics(runtime.revx.balances, runtime.revx.preview)
                 status = runtime.revx.status()
                 data.update({k: status.get(k) for k in ("balance_stale", "history_stale", "last_balance_success", "last_history_success")})
+            elif view == "journal_transactions":
+                journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
+                offset=int(request.query.get("offset",0))
+                if not 0<=offset<=1000000:
+                    raise InvalidJournal("Invalid offset")
+                accounts={a["id"]:a["name"] for a in journal["accounts"]}
+                assets={a["id"]:a["symbol"] for a in journal["assets"]}
+                events=list(reversed(journal["events"]))
+                data={"count":len(events),"offset":offset,"rows":[{"at":e["at"],"kind":e["kind"],"source":e["source"],
+                        "postings":[{"account":accounts[p["account"]],"asset":assets[p["asset"]],"amount":p["amount"],"role":p["role"]} for p in e["postings"]]}
+                        for e in events[offset:offset+50]]}
             elif view == "history":
                 data = await hass.async_add_executor_job(
                     lambda: ledger.history(limit=int(request.query.get("limit", 100)),
@@ -124,6 +136,19 @@ class PortfolioView(HomeAssistantView):
                 return self._response(result)
             if request.content_length > 524288:
                 raise InvalidJournal("Expected bounded JSON request")
+            if body["action"] in ("revolut_csv_preview","revolut_csv_commit"):
+                d=body["data"]; commit=body["action"]=="revolut_csv_commit"
+                expected={"files","timezone","mappings"} | ({"preview_token","reviewed"} if commit else set())
+                if not isinstance(d,dict) or set(d)!=expected or (commit and (d["reviewed"] is not True or not isinstance(d["preview_token"],str))):
+                    raise InvalidJournal("Explicit CSV review required")
+                available={}
+                for _,s in market_states(hass):
+                    a=s.attributes; mid=a.get("instrument_id"); ticker=a.get("symbol")
+                    if isinstance(mid,str) and mid.startswith("equity:") and isinstance(ticker,str) and a.get("unit_of_measurement")=="USD":
+                        available.setdefault(ticker,set()).add(mid)
+                journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
+                result=await hass.async_add_executor_job(csv_preview,ledger,d["files"],d["timezone"],d["mappings"],available,journal,d.get("preview_token"),d.get("reviewed",False),runtime.historical_fx)
+                return self._response(result)
             if body["action"] == "confirm_external_flow":
                 d=body["data"]
                 if not isinstance(d,dict) or set(d)!={"key","sek_amount","reference","reviewed"} or d["reviewed"] is not True:
@@ -138,7 +163,7 @@ class PortfolioView(HomeAssistantView):
                     raise InvalidJournal("Explicit review required")
                 # Read UI snapshot in event loop; no write to broker.
                 balances, history, status = runtime.revx.balances, runtime.revx.preview, runtime.revx.status()
-                inbox=await hass.async_add_executor_job(runtime.revx.inbox.summary)
+                inbox=await hass.async_add_executor_job(runtime.revx.inbox.booking_summary)
                 result=await hass.async_add_executor_job(revx_import_preview,ledger,balances,history,status,inbox,d.get("preview_token"),d.get("reviewed",False))
                 return self._response(result)
             if body["action"] == "revx_refresh_balance":

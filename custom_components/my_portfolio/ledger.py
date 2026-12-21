@@ -205,14 +205,16 @@ class Ledger:
             raise InvalidJournal("Batch must contain 1–500 events")
         return [normalize_event(row) for row in rows]
 
-    def import_batch(self, plan, *, preview=False, exclusive_account=None):
+    def import_batch(self, plan, *, preview=False, exclusive_account=None, expected_event_count=None):
         """Use identical validation for preview and commit, including catalogs."""
         accounts = [normalize_account(r) for r in plan["accounts"]]
         assets = [normalize_asset(r) for r in plan["assets"]]
-        events = self._normalize_batch(plan["events"])
+        events = self._normalize_batch(plan["events"]) if plan["events"] else []
         with closing(self.connect()) as db, db, localcontext() as ctx:
             ctx.prec = 80
             db.execute("BEGIN IMMEDIATE")
+            if expected_event_count is not None and db.execute("SELECT COUNT(*) FROM events").fetchone()[0]!=expected_event_count:
+                raise InvalidJournal("Journal changed; preview again")
             for table, rows in (("accounts",accounts),("assets",assets)):
                 for row in rows:
                     payload = canonical(row)

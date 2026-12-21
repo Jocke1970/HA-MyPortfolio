@@ -193,10 +193,13 @@ def plan(xml, timezone_name, mappings=None):
 
 def preview(ledger,xml,timezone_name,mappings=None,commit_token=None):
     p=plan(xml,timezone_name,mappings)
+    snapshot=ledger.snapshot(include_events=True)
+    require(not any(a["id"]=="revstock:book" for a in snapshot["accounts"]), "Direct Revolut stock account exists; PP import disabled to prevent duplicates")
+    require(not any(e["source"]=="revolut_trading_csv" for e in snapshot["events"]), "Direct Revolut CSV history exists; continue with CSV")
     token=digest(p)
     if commit_token is not None:
         require(commit_token==token,"PP preview changed; preview again")
-    result=ledger.import_batch(p,preview=commit_token is None)
+    result=ledger.import_batch(p,preview=commit_token is None,expected_event_count=snapshot["event_count"])
     return {"preview_token":token,"committed":commit_token is not None,"accounts":p["accounts"],"securities":p["securities"],
             "event_count":len(p["events"]),"event_types":dict(Counter(e["kind"] for e in p["events"])),
             "new_count":sum(x["status"]=="inserted" for x in result),"duplicate_count":sum(x["status"]=="duplicate" for x in result),

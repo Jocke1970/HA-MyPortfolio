@@ -49,6 +49,12 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(card.shadowRoot.innerHTML,/Historisk marknads-FX/);
  assert.match(card.shadowRoot.innerHTML,/data-act="flowconfirm"[^>]+disabled/);
  await card._confirmFlow("fake");assert(!calls.some(x=>x[2]?.action==="confirm_external_flow"));
+ card._csvOpen=true;card._csvFiles=["fake"];card._csvNames=["statement.csv"];card._csvPreview={preview_token:"opaque",new_count:0,matched_count:3,account:"Demo",rows:[],flow_matches:[]};
+ card._csvReviewed=false;card._showTransactions=true;card._txPage={offset:0,count:1,rows:[{at:"2026-01-01T00:00:00Z",kind:"buy",postings:[{account:"Demo",asset:"USD",amount:"-5",role:"principal"}]}]};
+ card._render();
+ assert.match(card.shadowRoot.innerHTML,/data-act="csvcommit" disabled/);
+ assert.match(card.shadowRoot.innerHTML,/Köp · Demo/);
+ await card._reviewCsv(true);assert(!calls.some(x=>x[2]?.action==="revolut_csv_commit"));
  card._revxOpen=true;card._revxPreview={preview_token:"opaque",new_count:2,start_ms:0,end_ms:1,purchases:[]};
  card._revxReviewed=false;card._render();
  assert.match(card.shadowRoot.innerHTML,/data-act="revxcommit" disabled/);
