@@ -1,0 +1,19 @@
+# b7 — observed changes, acquisition basis and reviewed initial Revolut X import
+
+Update in HACS, restart HA and hard refresh. Stable frontend URL unchanged. Backup the private local portfolio directory securely before committing an import. No changes to MarketInsights or Championship. No provider quote requests added.
+
+## Graphs and basis
+
+- Portfolio change beneath total is the difference of the first and last actual observations within the selected period, not the current header value or cash-flow-adjusted return. Selected period with insufficient coverage is labelled; dates show the actual observations. At least two distinct timestamps are required.
+- Expanded instrument graph shows first/last price change (not position P/L), min/max prices, neutral curve where no verified historical acquisition basis exists. Otherwise green/red indicates above/below historical moving-average cost, including fees. Dashed basis and buy/sell markers use actual booked transaction timestamps; geometric crossings do not create quote observations. Gaps remain unconnected.
+- Native cash currency basis and explicit historical SEK FX only; e.g., a USD-funded stock without actual historical SEK FX has USD cost basis, but not SEK cost basis. No current FX substituted at purchase time. No tax reporting, TWR, XIRR, lifetime returns or aggregate net invested yet. Unsupported transfers, reversals, ambiguous simultaneous asset transactions and balance mismatches suppress the basis. PP positions still come from imported history, not live stock balances.
+- Check both currency modes, 2 decimals for normal equity prices, 4 for cash FX, adaptive crypto decimals.
+
+## Initial Revolut X booking (optional, explicit)
+
+Open **Revolut X · Initial import** at the bottom of the card. Preview is read-only. This narrow first implementation supports completed direct external fiat buys of mapped crypto, with destination fee in the acquired crypto, identical list/detail economic amounts and complete fresh history. All current nonzero balances must exactly match the sum of reported received crypto. No conflicting evidence revisions or prior events outside the initial plan in the dedicated journal account are accepted. Orders, sales, transfers, existing opening holdings and incomplete windows are deliberately not imported.
+
+1. Review the date window and each paid amount, received net quantity and fee against the provider evidence. Verify zero crypto opening balance at the start of this window, destination amount already net of the stated fee, source amount total paid, and no overlapping bookkeeping. A numerical reconciliation alone does not establish those facts. If uncertain, do not check the confirmation or commit; export independent opening balance/transaction evidence first.
+2. If confirmed, check the review box and book. Each broker purchase is represented by two immutable journal events: external funding at the purchase timestamp (Revolut outside the tracked account) and a buy with a gross crypto credit and matching crypto fee debit. This does not claim that a separate real bank deposit took place at that timestamp. Historical source amount is not converted using today's FX.
+3. Preview again before the window changes: all events should be duplicates and no new events. No double-counting: dashboard holdings remain from broker balances; booked quantities only supply matched cost basis. If the window changes, the initial importer may block rather than guess or append automatically.
+4. Verify original transaction journal count and the new count after explicit commitment. No older crypto transactions are claimed to have been imported; initial basis is conditional on confirmed zero opening balance and reviewed fee semantics. Regular sync remains read-only. Never post raw preview or portfolio credentials publicly.

@@ -11,6 +11,7 @@ from .reconciliation import compare_balances
 from .revolut_inbox import fee_diagnostics
 from .dashboard import build_dashboard, market_states
 from .pp_import import preview as pp_preview
+from .revx_import import preview as revx_import_preview
 
 
 class PortfolioView(HomeAssistantView):
@@ -40,7 +41,7 @@ class PortfolioView(HomeAssistantView):
             if view == "revolut_x_status":
                 data = runtime.revx.status()
             elif view in ("dashboard", "dashboard_status"):
-                count = await hass.async_add_executor_job(ledger.snapshot)
+                count = await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
                 inbox = await hass.async_add_executor_job(runtime.revx.inbox.summary)
                 data = build_dashboard(runtime.revx.balances, runtime.revx.status(), market_states(hass),
                                        datetime.now(timezone.utc), inbox, count["event_count"], count)
@@ -118,6 +119,16 @@ class PortfolioView(HomeAssistantView):
                 return self._response(result)
             if request.content_length > 524288:
                 raise InvalidJournal("Expected bounded JSON request")
+            if body["action"] in ("revx_import_preview","revx_import_commit"):
+                d=body["data"]
+                commit=body["action"]=="revx_import_commit"
+                if not isinstance(d,dict) or set(d)!=({"preview_token","reviewed"} if commit else set()) or (commit and (not isinstance(d["preview_token"],str) or d["reviewed"] is not True)):
+                    raise InvalidJournal("Explicit review required")
+                # Read UI snapshot in event loop; no write to broker.
+                balances, history, status = runtime.revx.balances, runtime.revx.preview, runtime.revx.status()
+                inbox=await hass.async_add_executor_job(runtime.revx.inbox.summary)
+                result=await hass.async_add_executor_job(revx_import_preview,ledger,balances,history,status,inbox,d.get("preview_token"),d.get("reviewed",False))
+                return self._response(result)
             if body["action"] == "revx_refresh_balance":
                 if body["data"] != {}:
                     raise InvalidJournal("Expected empty refresh data")

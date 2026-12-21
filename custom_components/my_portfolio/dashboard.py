@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 
 from .providers.market_insights_bridge import select_quote
+from .cost_basis import positions, row_basis
 
 # Explicit provider identities, never a generic ticker-to-asset guess.
 COINS = {
@@ -136,6 +137,10 @@ def score(states, instrument, now):
 
 def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=None):
     rows = []
+    journal = journal or {}
+    basis = positions(journal, now)
+    inbox = dict(inbox or {})
+    inbox["booked_revx_purchases"] = sum(e["source"]=="revolut_x" and e["scope"]=="revx:book" and e["kind"]=="buy" for e in journal.get("events",[]))
     with localcontext() as ctx:
         ctx.prec = 70
         for b in balances or []:
@@ -160,7 +165,7 @@ def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=
             rows.append({"key":"revx:"+symbol,"account":"Revolut X","origin":"revx","symbol":symbol,"name":name,"kind":kind,"instrument_id":instrument,
                          "quantity":str(units),"available":b.get("available"),"reserved":b.get("reserved"),
                          "quote_status":q["status"],"quote_at":q.get("observed_at"),"quote_source":q.get("source"),
-                         "prices":prices,"values":values,"fx":fx,"analysis":score(states,instrument,now) if instrument else {}})
+                         "prices":prices,"values":values,"fx":fx,"cost_basis":row_basis(basis.get(("revx:book","revx:"+symbol)),units,values) if not status.get("balance_stale",True) else None,"analysis":score(states,instrument,now) if instrument else {}})
         journal = journal or {}
         pp_accounts = {a["id"]:a["name"] for a in journal.get("accounts",[]) if a["id"].startswith("pp:")}
         catalog = {a["id"]:a for a in journal.get("assets",[])}
@@ -182,7 +187,7 @@ def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=
                          "symbol":symbol,"name":a["name"],"kind":kind,"instrument_id":instrument,
                          "quantity":str(units),"available":str(units) if kind=="cash" else None,"reserved":None,
                          "quote_status":q["status"],"quote_at":q.get("observed_at"),"quote_session":q.get("session"),
-                         "quote_source":q.get("source"),"prices":prices,"values":values,"fx":fx,
+                         "quote_source":q.get("source"),"prices":prices,"values":values,"fx":fx,"cost_basis":row_basis(basis.get((b["account"],b["asset"])),units,values),
                          "analysis":score(states,instrument,now) if instrument else {}})
         scope = "combined" if pp_accounts else "revolut_x"
         totals = {}
@@ -240,10 +245,9 @@ class Valuations:
                 if (p:=json.loads(raw))["totals"][currency] is not None and p.get("scope","revolut_x")==scope and (start is None or time_at(at)>=start)]
         count=len(points)
         if count>800:
+            last=points[-1]
             points=points[::((count+798)//799)]
-            at,raw=rows[-1]
-            p=json.loads(raw)
-            if p.get("scope","revolut_x")==scope and p["totals"][currency] is not None and points[-1]["t"]!=at:
-                points.append({"t":at,"v":p["totals"][currency],"balance_as_of":p["balance_as_of"]})
+            if points[-1]!=last:
+                points.append(last)
         return {"points":points,"observations":count,"currency":currency,"period":period,
                 "scope":scope,"basis":"observed_using_last_known_balances","performance_available":False}

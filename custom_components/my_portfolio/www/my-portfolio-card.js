@@ -1,39 +1,83 @@
-/* HA-MyPortfolio Premium b6. No third-party scripts or client-side credentials. */
+/* HA-MyPortfolio Premium b7. No third-party scripts or client-side credentials. */
 (() => {
   "use strict";
-  const VERSION = "2026.12.0b6";
+  const VERSION = "2026.12.0b7";
   const PERIODS = ["24H","7D","30D","90D","YTD","1Y","ALL"];
   const ASSET_PERIODS = {"24H":24,"7D":168,"30D":720,"1Y":8760};
   const I18N = {
-    sv: {scope:"Revolut X · observerat innehav",total:"Portföljvärde",partial:"Värderat delbelopp", cash:"Likvida medel",holdings:"Innehav",performance:"Avkastning",pending:"Bokföring ej verifierad",last:"Saldouppdatering",next:"Nästa manuella uppdatering",ready:"Tillgänglig",refresh:"Uppdatera saldo",loading:"Hämtar portfölj…",error:"Portföljdata kunde inte hämtas",retry:"Försök igen",stale:"Inaktuella saldon",fresh:"Saldo synkroniserat",inactive:"Synk avstängd",unavailable:"Saknas",price:"Kurs",value:"Värde",quantity:"Antal",share:"Andel",risk:"Risk",score:"Market Score",analysis:"Marknadssignal",quote:"Källa",fx:"Valutakurs",closed:"Stängd marknad",small:"Små innehav",allocation:"Fördelning",transactions:"Transaktioner",observed:"Importerade observationer",booked:"Bokförda händelser",revisions:"Ändrade observationer",history:"Portföljutveckling",historyNote:"Observerade värderingar med senast kända innehav. Inte avkastning; historik samlas från installation.",waiting:"Inväntar fler verifierade kurspunkter",marketHistory:"Kursutveckling",marketUnavailable:"Ingen tillgänglig kurshistorik för denna tillgång",noHoldings:"Inga innehav rapporterade",noBalance:"Inväntar saldosynk",unpriced:"Kurs saknas",unmapped:"Tillgång ej kopplad",ambiguous:"Tvetydig kurskälla",staleQuote:"För gammal kurs",missingFx:"Valutakurs saknas",showLow:"Visa små innehav",hideLow:"Dölj små innehav",manualFail:"Saldo kunde inte uppdateras",cashType:"Kontanter",cryptoType:"Krypto",admin:"Kortet kräver HA-administratör",cap:"Nettoinsatt",realized:"Realiserat",unrealized:"Orealiserat",day:"Idag",current:"Marknadsvärde, ej verifierad avkastning",notBooked:"Importkö – ej bokfört"},
-    en: {scope:"Revolut X · observed holdings",total:"Portfolio value",partial:"Priced subtotal",cash:"Available cash balance",holdings:"Holdings",performance:"Return",pending:"Journal not verified",last:"Balance updated",next:"Next manual refresh",ready:"Available",refresh:"Refresh balance",loading:"Loading portfolio…",error:"Could not load portfolio data",retry:"Try again",stale:"Stale balances",fresh:"Balance synchronized",inactive:"Sync disabled",unavailable:"Unavailable",price:"Price",value:"Value",quantity:"Quantity",share:"Weight",risk:"Risk",score:"Market Score",analysis:"Market signal",quote:"Source",fx:"Exchange rate",closed:"Market closed",small:"Small holdings",allocation:"Allocation",transactions:"Transactions",observed:"Imported observations",booked:"Booked events",revisions:"Evidence revisions",history:"Portfolio history",historyNote:"Observed values using last known holdings. Not returns; history starts with installation.",waiting:"Waiting for more verified observations",marketHistory:"Price history",marketUnavailable:"No price history available for this asset",noHoldings:"No holdings reported",noBalance:"Waiting for balance sync",unpriced:"Price unavailable",unmapped:"Unmapped asset",ambiguous:"Ambiguous quote",staleQuote:"Stale quote",missingFx:"FX unavailable",showLow:"Show small holdings",hideLow:"Hide small holdings",manualFail:"Balance refresh failed",cashType:"Cash",cryptoType:"Crypto",admin:"Card requires a HA administrator",cap:"Net invested",realized:"Realized",unrealized:"Unrealized",day:"Today",current:"Market value, not verified returns",notBooked:"Inbox – not booked"}
+    sv: {change:"Värdeförändring",priceChange:"Kursförändring",shortHistory:"Ofullständig periodhistorik",coverage:"Observerad period",basis:"Genomsnittligt anskaffningspris",invested:"Anskaffningsvärde",pnl:"Orealiserat",buy:"Köp",sell:"Sälj",scope:"Revolut X · observerat innehav",total:"Portföljvärde",partial:"Värderat delbelopp", cash:"Likvida medel",holdings:"Innehav",performance:"Avkastning",pending:"Bokföring ej verifierad",last:"Saldouppdatering",next:"Nästa manuella uppdatering",ready:"Tillgänglig",refresh:"Uppdatera saldo",loading:"Hämtar portfölj…",error:"Portföljdata kunde inte hämtas",retry:"Försök igen",stale:"Inaktuella saldon",fresh:"Saldo synkroniserat",inactive:"Synk avstängd",unavailable:"Saknas",price:"Kurs",value:"Värde",quantity:"Antal",share:"Andel",risk:"Risk",score:"Market Score",analysis:"Marknadssignal",quote:"Källa",fx:"Valutakurs",closed:"Stängd marknad",small:"Små innehav",allocation:"Fördelning",transactions:"Transaktioner",observed:"Importerade observationer",booked:"Bokförda händelser",revisions:"Ändrade observationer",history:"Portföljutveckling",historyNote:"Observerade värderingar med senast kända innehav. Inte avkastning; historik samlas från installation.",waiting:"Inväntar fler verifierade kurspunkter",marketHistory:"Kursutveckling",marketUnavailable:"Ingen tillgänglig kurshistorik för denna tillgång",noHoldings:"Inga innehav rapporterade",noBalance:"Inväntar saldosynk",unpriced:"Kurs saknas",unmapped:"Tillgång ej kopplad",ambiguous:"Tvetydig kurskälla",staleQuote:"För gammal kurs",missingFx:"Valutakurs saknas",showLow:"Visa små innehav",hideLow:"Dölj små innehav",manualFail:"Saldo kunde inte uppdateras",cashType:"Kontanter",cryptoType:"Krypto",admin:"Kortet kräver HA-administratör",cap:"Nettoinsatt",realized:"Realiserat",unrealized:"Orealiserat",day:"Idag",current:"Marknadsvärde, ej verifierad avkastning",notBooked:"Importkö – observationer kräver granskning"},
+    en: {change:"Value change",priceChange:"Price change",shortHistory:"Incomplete period history",coverage:"Observed period",basis:"Average acquisition price",invested:"Cost basis",pnl:"Unrealized",buy:"Buy",sell:"Sell",scope:"Revolut X · observed holdings",total:"Portfolio value",partial:"Priced subtotal",cash:"Available cash balance",holdings:"Holdings",performance:"Return",pending:"Journal not verified",last:"Balance updated",next:"Next manual refresh",ready:"Available",refresh:"Refresh balance",loading:"Loading portfolio…",error:"Could not load portfolio data",retry:"Try again",stale:"Stale balances",fresh:"Balance synchronized",inactive:"Sync disabled",unavailable:"Unavailable",price:"Price",value:"Value",quantity:"Quantity",share:"Weight",risk:"Risk",score:"Market Score",analysis:"Market signal",quote:"Source",fx:"Exchange rate",closed:"Market closed",small:"Small holdings",allocation:"Allocation",transactions:"Transactions",observed:"Imported observations",booked:"Booked events",revisions:"Evidence revisions",history:"Portfolio history",historyNote:"Observed values using last known holdings. Not returns; history starts with installation.",waiting:"Waiting for more verified observations",marketHistory:"Price history",marketUnavailable:"No price history available for this asset",noHoldings:"No holdings reported",noBalance:"Waiting for balance sync",unpriced:"Price unavailable",unmapped:"Unmapped asset",ambiguous:"Ambiguous quote",staleQuote:"Stale quote",missingFx:"FX unavailable",showLow:"Show small holdings",hideLow:"Hide small holdings",manualFail:"Balance refresh failed",cashType:"Cash",cryptoType:"Crypto",admin:"Card requires a HA administrator",cap:"Net invested",realized:"Realized",unrealized:"Unrealized",day:"Today",current:"Market value, not verified returns",notBooked:"Inbox – observations require review"}
   };
   const PALETTE = ["#4ed9a2","#61a5fa","#a58cf5","#f8b86b","#ee8aa3","#69c9cf"];
   const SYM = {BTC:"₿",ETH:"Ξ",SOL:"≋",ZKJ:"Z",DOGE:"Ð",PEPE:"P",XRP:"X",ADA:"A",SEK:"kr",USD:"$"};
   const esc = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const numeric = v => v!==null && v!==undefined && v!=="" && Number.isFinite(Number(v));
-  function graph(points, locale, currency, maxGap) {
-    const p=(Array.isArray(points)?points:[]).filter(x=>numeric(x.v)&&Number.isFinite(Date.parse(x.t)))
+  const POS="#48dfa0",NEG="#f06674",NEUTRAL="#a2afbf";
+  function validPoints(points) {
+    return (Array.isArray(points)?points:[]).filter(x=>numeric(x.v)&&Number.isFinite(Date.parse(x.t)))
       .map(x=>({t:Date.parse(x.t),v:Number(x.v)})).sort((a,b)=>a.t-b.t);
-    if(p.length<2 || p[0].t===p[p.length-1].t) return "";
-    const lo=Math.min(...p.map(x=>x.v)),hi=Math.max(...p.map(x=>x.v));
-    const pad=Math.max((hi-lo)*.08, Math.abs(hi)*.0001, .000000001); const min=lo-pad,max=hi+pad;
-    const x=t=>8+(t-p[0].t)/(p.at(-1).t-p[0].t)*584, y=v=>9+(max-v)/(max-min)*123;
-    let path=""; p.forEach((v,i)=>{path+=(i===0||v.t-p[i-1].t>maxGap?"M":"L")+x(v.t).toFixed(2)+" "+y(v.v).toFixed(2)+" ";});
-    const money=new Intl.NumberFormat(locale,{style:"currency",currency,maximumFractionDigits:8});
-    const last=p.at(-1);
+  }
+  function precision(value,kind){
+    if(kind==="equity")return 2;
+    if(kind==="cash")return 4;
+    const a=Math.abs(Number(value));
+    return a>=1?2:a>=0.01?4:8;
+  }
+  function graph(points, locale, currency, maxGap, timeline=null, labels={},kind="equity") {
+    const p=validPoints(points);
+    if(p.length<2 || p[0].t===p.at(-1).t) return "";
+    const first=p[0].t,last=p.at(-1),lo=Math.min(...p.map(x=>x.v)),hi=Math.max(...p.map(x=>x.v));
+    const steps=(timeline||[]).filter(e=>Number.isFinite(Date.parse(e.at))).map(e=>({t:Date.parse(e.at),v:numeric(e.average?.[currency])?Number(e.average[currency]):null,kind:e.kind})).sort((a,b)=>a.t-b.t);
+    const refAt=t=>{let v=null;for(const e of steps){if(e.t>t)break;v=e.v;}return v;};
+    const refs=[refAt(first),...steps.filter(e=>e.t>=first&&e.t<=last.t).map(e=>e.v)].filter(numeric);
+    const minVal=Math.min(lo,...refs),maxVal=Math.max(hi,...refs);
+    const pad=Math.max((maxVal-minVal)*.08, Math.abs(maxVal)*.0001, .000000001); const min=minVal-pad,max=maxVal+pad;
+    const x=t=>8+(t-first)/(last.t-first)*584, y=v=>9+(max-v)/(max-min)*123;
+    const xy=(t,v)=>x(t).toFixed(2)+" "+y(v).toFixed(2);
+    const line=(a,b,color)=>`<path d="M${xy(a.t,a.v)} L${xy(b.t,b.v)}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`;
+    const periodColor=last.v>p[0].v?POS:last.v<p[0].v?NEG:NEUTRAL;
+    const color=(v,ref)=>ref===null?NEUTRAL:v>ref?POS:v<ref?NEG:NEUTRAL;
+    let paths="";
+    for(let i=1;i<p.length;i++){
+      const a=p[i-1],b=p[i];
+      if(b.t<=a.t||b.t-a.t>maxGap)continue;
+      if(timeline===null){paths+=line(a,b,periodColor);continue;}
+      // Geometric line splits only, never added observed points or inferred trades.
+      const cuts=[a.t,...steps.filter(e=>e.t>a.t&&e.t<b.t).map(e=>e.t),b.t];
+      const interp=t=>({t,v:a.v+(b.v-a.v)*(t-a.t)/(b.t-a.t)});
+      for(let j=1;j<cuts.length;j++){
+        const l=interp(cuts[j-1]),r=interp(cuts[j]),ref=refAt(l.t);
+        if(ref!==null&&(l.v-ref)*(r.v-ref)<0){
+          const cross={t:l.t+(r.t-l.t)*(ref-l.v)/(r.v-l.v),v:ref};
+          paths+=line(l,cross,color(l.v,ref))+line(cross,r,color(r.v,ref));
+        }else paths+=line(l,r,color((l.v+r.v)/2,ref));
+      }
+    }
+    let references="",markers="";
+    const boundaries=[first,...steps.filter(e=>e.t>first&&e.t<last.t).map(e=>e.t),last.t];
+    for(let i=1;i<boundaries.length;i++){
+      const a=boundaries[i-1],b=boundaries[i],v=refAt(a);
+      if(v!==null)references+=`<path d="M${xy(a,v)} L${xy(b,v)}" stroke="${NEUTRAL}" stroke-dasharray="4 4" fill="none" opacity=".8"/>`;
+    }
+    const money=new Intl.NumberFormat(locale,{style:"currency",currency,maximumFractionDigits:precision(Math.min(Math.abs(lo),Math.abs(hi)),kind)});
+    for(const e of steps.filter(e=>e.t>=first&&e.t<=last.t)){
+      if(!["buy","sell"].includes(e.kind))continue;
+      markers+=`<g><line x1="${x(e.t)}" x2="${x(e.t)}" y1="9" y2="132" stroke="${e.kind==="buy"?POS:NEG}" opacity=".5" stroke-dasharray="2 4"/><text x="${x(e.t)}" y="12" font-size="9" text-anchor="middle" fill="${e.kind==="buy"?POS:NEG}">${e.kind==="buy"?"B":"S"}</text><title>${esc((labels[e.kind]||e.kind)+" · "+new Date(e.t).toLocaleString(locale))}</title></g>`;
+    }
+    const pointColor=v=>timeline===null?periodColor:color(v.v,refAt(v.t));
     return `<div class="chart"><svg viewBox="0 0 600 145" preserveAspectRatio="none" role="img" aria-label="${esc(money.format(lo)+" – "+money.format(hi))}">
       <path d="M8 38H592 M8 79H592 M8 120H592" stroke="currentColor" opacity=".12" stroke-dasharray="3 5"/>
-      <path d="${path}" fill="none" stroke="#48dfa0" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
-      ${p.map(v=>`<circle cx="${x(v.t).toFixed(2)}" cy="${y(v.v).toFixed(2)}" r="1.25" fill="#48dfa0"><title>${esc(new Date(v.t).toLocaleString(locale)+" · "+money.format(v.v))}</title></circle>`).join("")}
-      <circle cx="${x(last.t)}" cy="${y(last.v)}" r="3" fill="#48dfa0"/></svg>
-      <div class="chart-labels"><span>${esc(new Date(p[0].t).toLocaleDateString(locale))}</span><span>${esc(money.format(lo))} – ${esc(money.format(hi))}</span><span>${esc(new Date(last.t).toLocaleDateString(locale))}</span></div></div>`;
+      ${references}${paths}${markers}
+      ${p.map(v=>`<circle cx="${x(v.t).toFixed(2)}" cy="${y(v.v).toFixed(2)}" r="1.25" fill="${pointColor(v)}"><title>${esc(new Date(v.t).toLocaleString(locale)+" · "+money.format(v.v))}</title></circle>`).join("")}
+      <circle cx="${x(last.t)}" cy="${y(last.v)}" r="3" fill="${pointColor(last)}"/></svg>
+      <div class="chart-labels"><span>${esc(new Date(first).toLocaleDateString(locale))}</span><span>${esc(money.format(lo))} – ${esc(money.format(hi))}</span><span>${esc(new Date(last.t).toLocaleDateString(locale))}</span></div></div>`;
   }
   class MyPortfolioCard extends HTMLElement {
     constructor() {
       super(); this.attachShadow({mode:"open"}); this._period="7D"; this._assetPeriod="7D";
       this._currency="SEK"; this._expanded=null; this._showSmall=false; this._showAllocation=true; this._showTransactions=false;
       this._filter="all"; this._ppOpen=false; this._ppXml=null; this._ppTimezone="Europe/Stockholm"; this._ppMappings={}; this._ppPreview=null; this._ppBusy=false; this._ppReviewed=false; this._ppMessage="";
+      this._revxOpen=false;this._revxPreview=null;this._revxReviewed=false;this._revxBusy=false;this._revxMessage="";
       this._assetCharts=new Map(); this._request=0; this._historyRequest=0; this._loading=false;
       this._history=null; this._lastLoad=0; this._data=null; this._error=null; this._manualError=false;
       this.shadowRoot.addEventListener("click", e=>this._click(e));
@@ -59,7 +103,17 @@
     get _t(){return I18N[this._lang];}
     get _locale(){return this._lang==="sv"?"sv-SE":"en-US";}
     _amount(v,d=2){return numeric(v)?new Intl.NumberFormat(this._locale,{maximumFractionDigits:d}).format(Number(v)):"—";}
-    _money(v,price=false){return numeric(v)?new Intl.NumberFormat(this._locale,{style:"currency",currency:this._currency,minimumFractionDigits:2,maximumFractionDigits:price?8:2}).format(Number(v)):"—";}
+    _money(v,kind="equity"){return numeric(v)?new Intl.NumberFormat(this._locale,{style:"currency",currency:this._currency,minimumFractionDigits:2,maximumFractionDigits:precision(v,kind)}).format(Number(v)):"—";}
+    _periodChange(points,period,asset=false,kind="equity"){
+      const p=validPoints(points);
+      if(p.length<2||p[0].t===p.at(-1).t)return "";
+      const first=p[0],last=p.at(-1),diff=last.v-first.v,pct=first.v>0?diff/first.v*100:null;
+      const days={"24H":1,"7D":7,"30D":30,"90D":90,"1Y":365};
+      const now=Date.now(),start=days[period]?now-days[period]*86400000:period==="YTD"?new Date(new Date(now).getFullYear(),0,1).getTime():null;
+      const incomplete=start!==null&&first.t>start+3600000;
+      const signed=v=>(v>0?"+":"")+(v<0?"−":"")+this._money(Math.abs(v),kind);
+      return `<div class="period-change"><b class="${diff>0?"gain":diff<0?"loss":""}">${esc(signed(diff))}${pct===null?"":" ("+esc((pct>0?"+":"")+this._amount(pct,2))+" %)"}</b><small>${esc(asset?this._t.priceChange:this._t.change)} · ${esc(this._date(new Date(first.t).toISOString()))} – ${esc(this._date(new Date(last.t).toISOString()))}${incomplete?" · "+esc(this._t.shortHistory):""}</small></div>`;
+    }
     _date(v){return v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString(this._locale,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"—";}
     async _load() {
       if(!this._hass||this._loading||!this.isConnected)return;
@@ -73,7 +127,7 @@
         if(!data?.totals||!Array.isArray(data.holdings))throw Error("Invalid response");
         this._data=data; this._lastLoad=Date.now();
         if(this._expanded&&!data.holdings.some(r=>(r.key||r.symbol)===this._expanded))this._expanded=null;
-        this._loadHistory();
+        this._loadHistory();this._loadAsset();
       }catch(e){if(n===this._request){this._error=this._t.error;this._data=null;}}
       finally{if(n===this._request){this._loading=false;this._render();}}
     }
@@ -123,10 +177,14 @@
       if(action==="pppreview")this._previewPP(false);
       if(action==="ppcommit"&&this._ppReviewed)this._previewPP(true);
       if(action==="manual")this._manual();
+      if(action==="revx")this._revxOpen=!this._revxOpen;
+      if(action==="revxpreview")this._reviewRevx(false);
+      if(action==="revxcommit")this._reviewRevx(true);
       this._render();
     }
     async _change(e){
       const el=e.target;
+      if(el.dataset.revx==="review"){this._revxReviewed=el.checked;this._render();return;}
       if(el.dataset.pp==="file"){
         const f=el.files?.[0];this._ppPreview=null;this._ppReviewed=false;this._ppMappings={};this._ppMessage="";
         if(!f||f.size>8*1024*1024){this._ppXml=null;this._ppMessage="Invalid file / för stor fil";this._render();return;}
@@ -146,6 +204,26 @@
         else{this._ppPreview=result;this._ppReviewed=false;}
       }catch(e){this._ppMessage=(this._lang==="sv"?"Import stoppad: ":"Import stopped: ")+(e?.body?.error||e?.message||"Invalid request");}
       finally{this._ppBusy=false;this._render();}
+    }
+    async _reviewRevx(commit){
+      if(this._revxBusy||!this._hass||commit&&(!this._revxReviewed||!this._revxPreview))return;
+      this._revxBusy=true;this._revxMessage="";this._render();
+      try{
+        const result=await this._hass.callApi("POST","my_portfolio",{action:commit?"revx_import_commit":"revx_import_preview",data:commit?{preview_token:this._revxPreview.preview_token,reviewed:true}:{}});
+        if(commit){this._revxMessage=(this._lang==="sv"?"Bokförda nya händelser: ":"New journal events: ")+result.new_count;this._revxPreview=null;await this._load();}
+        else this._revxPreview=result;
+      }catch(e){this._revxPreview=null;this._revxMessage=(this._lang==="sv"?"Import stoppad: ":"Import blocked: ")+(e?.body?.error||e?.message||"Invalid request");}
+      finally{this._revxBusy=false;this._revxReviewed=false;this._render();}
+    }
+    _revxPanel(){
+      const sv=this._lang==="sv",p=this._revxPreview,disabled=this._revxBusy?"disabled":"";
+      return `<div class="section"><button class="section-toggle" data-act="revx" aria-expanded="${this._revxOpen}">Revolut X · ${sv?"Startimport":"Initial import"}<span>${this._revxOpen?"⌃":"⌄"}</span></button>
+      ${this._revxOpen?`<p class="note">${sv?"Granskad engångsimport av externa fiatköp. Ingen automatisk bokföring. Äldre historik ingår inte.":"Reviewed initial import of external fiat purchases. No automatic booking. Earlier history is excluded."}</p>
+      <button class="refresh" data-act="revxpreview" ${disabled}>${sv?"Förhandsgranska":"Preview"}</button>
+      ${this._revxMessage?`<p class="note">${esc(this._revxMessage)}</p>`:""}
+      ${p?`<p class="note">${esc(this._date(new Date(p.start_ms).toISOString()))} – ${esc(this._date(new Date(p.end_ms).toISOString()))} · ${esc(p.new_count)} ${sv?"nya händelser":"new events"}</p><div class="event-preview">${p.purchases.map(r=>`<div><b>${esc(this._date(r.at))} · ${esc(r.symbol)}</b><small>${esc(r.paid+" "+r.currency+" → "+r.received+" "+r.symbol)} · ${sv?"avgift":"fee"}: ${esc(r.fee+" "+r.symbol)}</small></div>`).join("")}</div>
+      <label class="import-label"><span><input type="checkbox" data-revx="review" ${this._revxReviewed?"checked":""}> ${sv?"Jag bekräftar nollsaldo vid periodstart, att redovisad mottagen mängd är efter avgift, att debiterat fiatbelopp är total kostnad och att köpen inte redan bokförts i annan portföljhistorik.":"I confirm zero opening balance, received amounts net of fees, source fiat debits as total cost, and no overlapping booked history."}</span></label>
+      <button class="refresh" data-act="revxcommit" ${!this._revxReviewed||this._revxBusy?"disabled":""}>${sv?"Bokför granskad startimport":"Book reviewed initial import"}</button>`:""}`:""}</div>`;
     }
     _importPanel(){
       const sv=this._lang==="sv",p=this._ppPreview,disabled=this._ppBusy?"disabled":"";
@@ -169,18 +247,20 @@
       const a=r.analysis||{}, signal=["BUY","HOLD","SELL"].includes(a.signal)?a.signal:"";
       const pct=numeric(r.allocation[c])?this._amount(r.allocation[c],1)+"%":"—";
       const plot=this._assetCharts.get(r.instrument_id+":"+c+":"+this._assetPeriod);
-      const chart=plot?.loading?"":graph(plot?.points,this._locale,c,this._assetPeriod==="1Y"?3*3600000:90*60000);
+      const basis=r.cost_basis?.currencies?.[c];
+      const chart=plot?.loading?"":graph(plot?.points,this._locale,c,this._assetPeriod==="1Y"?3*3600000:90*60000,r.cost_basis?.timeline||[],t,r.kind);
       return `<div class="holding"><button class="holding-row" data-act="holding" data-value="${esc(r.key||r.symbol)}" aria-expanded="${open}">
         <span class="coin" style="--coin:${PALETTE[index%PALETTE.length]}">${esc(SYM[r.symbol]||r.symbol.slice(0,3))}</span>
         <span class="identity"><b>${esc(r.name)}</b><small>${esc(r.symbol)} · ${esc(this._amount(r.quantity,12))}</small>${r.origin==="pp"?`<small>${esc(r.account||"PP")} · PP</small>`:""}</span>
         ${signal?`<span class="signal ${signal.toLowerCase()}">${signal}</span>`:""}
-        <span class="wideprice"><small>${esc(t.price)}</small><b>${esc(this._money(r.prices[c],true))}</b></span><span class="widescore"><small>${esc(t.score)} / ${esc(t.risk)}</small><b>${esc(numeric(a.market_score)?this._amount(a.market_score,1):"—")} / ${esc(numeric(a.risk_score)?this._amount(a.risk_score,1):"—")}</b></span><span class="rowvalue"><b>${esc(this._money(r.values[c]))}</b><small>${esc(reason||pct)}</small></span><span class="chev">${open?"⌃":"⌄"}</span>
+        <span class="wideprice"><small>${esc(t.price)}</small><b>${esc(this._money(r.prices[c],r.kind))}</b></span><span class="widescore"><small>${esc(t.score)} / ${esc(t.risk)}</small><b>${esc(numeric(a.market_score)?this._amount(a.market_score,1):"—")} / ${esc(numeric(a.risk_score)?this._amount(a.risk_score,1):"—")}</b></span><span class="rowvalue"><b>${esc(this._money(r.values[c]))}</b><small>${esc(reason||pct)}</small>${numeric(basis?.unrealized)?`<small class="${Number(basis.unrealized)>0?"gain":Number(basis.unrealized)<0?"loss":""}">${esc(this._money(basis.unrealized))} · ${esc(this._amount(basis.unrealized_pct,2))}%</small>`:""}</span><span class="chev">${open?"⌃":"⌄"}</span>
       </button>${open?`<div class="holding-detail"><div class="metrics compact">
-        ${this._metric(t.price,this._money(r.prices[c],true))}${this._metric(t.share,pct)}
+        ${this._metric(t.price,this._money(r.prices[c],r.kind))}${this._metric(t.share,pct)}
         ${this._metric(t.quantity,this._amount(r.quantity,18)+" "+r.symbol)}${this._metric(t.quote,(r.quote_source||t.unavailable)+(r.quote_at?" · "+this._date(r.quote_at):"")+(r.quote_session==="closed"?" · "+t.closed:""))}
         ${this._metric(t.score,numeric(a.market_score)?this._amount(a.market_score,1):"—")}${this._metric(t.risk,numeric(a.risk_score)?this._amount(a.risk_score,1):"—")}
+        ${basis&&numeric(basis.average)?this._metric(t.basis,this._money(basis.average,r.kind))+this._metric(t.invested,this._money(basis.invested))+this._metric(t.pnl,this._money(basis.unrealized)):""}
         ${r.fx?.[c]?this._metric(t.fx,r.fx[c].base+"/"+r.fx[c].target+" "+this._amount(r.fx[c].rate,6)+" · "+this._date(r.fx[c].observed_at)+(r.fx[c].session==="closed"?" · "+t.closed:"")):""}
-        </div>${r.instrument_id?`<div class="section-top"><b>${esc(t.marketHistory)}</b><div class="chips">${this._chips(Object.keys(ASSET_PERIODS),this._assetPeriod,"assetperiod")}</div></div>${chart||`<div class="empty">${esc(plot?.loading?t.loading:t.marketUnavailable)}</div>`}`:""}</div>`:""}</div>`;
+        </div>${r.instrument_id?`<div class="section-top"><b>${esc(t.marketHistory)}</b><div class="chips">${this._chips(Object.keys(ASSET_PERIODS),this._assetPeriod,"assetperiod")}</div></div>${this._periodChange(plot?.points,this._assetPeriod,true,r.kind)}${chart||`<div class="empty">${esc(plot?.loading?t.loading:t.marketUnavailable)}</div>`}`:""}</div>`:""}</div>`;
     }
     _allocation(rows,total){
       const t=this._t,c=this._currency;
@@ -202,7 +282,7 @@
       .chart{margin:5px 0 8px}.chart svg{width:100%;height:130px;overflow:visible}.chart-labels{display:flex;justify-content:space-between;gap:6px;color:var(--muted);font-size:10px}.empty{padding:18px 8px;text-align:center;border-radius:10px;background:#142332;color:var(--muted);font-size:12px}
       .holding{border-bottom:1px solid #293d50}.holding:last-child{border-bottom:0}.holding-row{width:100%;padding:9px 0;text-align:left}.coin{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--coin) 22%,#142333);color:var(--coin);font-weight:800;font-size:15px}.identity{flex:1;min-width:0}.identity b,.rowvalue b{display:block;font-size:13px;overflow-wrap:anywhere}.identity small,.rowvalue small{display:block;line-height:1.35}.rowvalue{text-align:right;max-width:48%;font-variant-numeric:tabular-nums}.chev{color:var(--muted);font-size:15px}.holding-detail{background:#132231;border-radius:10px;padding:8px 10px;margin-bottom:8px}.signal{font-size:10px;font-weight:800;border-radius:5px;padding:4px 6px}.buy{background:#1f7450;color:white}.sell{background:#a63d4d;color:white}.hold{background:#516173;color:white}
       .allocation-bar{height:13px;display:flex;overflow:hidden;border-radius:7px;background:#233446;margin:12px 0}.allocation-bar span{height:100%}.allocation-list{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.allocation-list div{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px}.allocation-list i{height:8px;width:8px;border-radius:50%;flex:none}.allocation-list b{margin-left:auto}.footer{justify-content:space-between;font-size:11px;color:var(--muted);flex-wrap:wrap;margin-top:10px}.refresh{border-radius:8px;background:#26473f;padding:7px 10px;color:#bbf6d8;font-size:12px}.note{font-size:11px;color:var(--muted);line-height:1.4;margin:5px 0 0}.error{color:#ffb19a}.retry{background:#294359;padding:8px 12px;border-radius:8px;margin-top:8px}.small{width:100%;text-align:left;padding:9px 0;color:#aabed0;font-size:12px}.warning{color:#ffd694}
-      .wideprice,.widescore{display:none}.import-panel{padding-top:10px}.import-label{display:grid;gap:4px;margin:9px 0;font-size:12px}.import-label input[type=file],.import-label select{max-width:100%;background:#213449;color:#e9f1fb;padding:8px;border:1px solid #3a526a;border-radius:8px}.event-preview{max-height:260px;overflow:auto}.event-preview div{border-bottom:1px solid #293d50;padding:7px}.event-preview b,.event-preview small{display:block}
+      .gain{color:#48dfa0!important}.loss{color:#f06674!important}.period-change{display:flex;flex-direction:column;gap:3px;margin:6px 0}.period-change small{color:var(--muted);font-size:11px}.wideprice,.widescore{display:none}.import-panel{padding-top:10px}.import-label{display:grid;gap:4px;margin:9px 0;font-size:12px}.import-label input[type=file],.import-label select{max-width:100%;background:#213449;color:#e9f1fb;padding:8px;border:1px solid #3a526a;border-radius:8px}.event-preview{max-height:260px;overflow:auto}.event-preview div{border-bottom:1px solid #293d50;padding:7px}.event-preview b,.event-preview small{display:block}
       @container (min-width:700px){ha-card{padding:22px;max-width:1400px;margin:auto}.metrics:not(.compact){grid-template-columns:repeat(4,minmax(0,1fr))}.chart svg{height:220px}.holding-row{gap:16px}.wideprice,.widescore{display:block;text-align:right;flex:0 0 135px}.wideprice b,.widescore b{display:block;font-size:14px}.rowvalue{min-width:145px}.allocation-list{grid-template-columns:repeat(4,minmax(0,1fr))}.holding-detail .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.import-panel{max-width:850px}.chart-labels{font-size:12px}}
       @media(max-width:400px){ha-card{padding:12px}.chip{padding:4px 6px;font-size:11px}.header img{width:34px;height:34px}.chart svg{height:112px}.rowvalue b{font-size:12px}.signal{font-size:9px;padding:3px 4px}.holding-row{gap:5px}}
       </style>`;
@@ -211,12 +291,14 @@
       const total=d.totals[c],s=d.status||{}, rows=[...d.holdings].sort((a,b)=>(numeric(b.values[c])?Number(b.values[c]):-Infinity)-(numeric(a.values[c])?Number(a.values[c]):-Infinity));
       const visible=rows.filter(r=>this._filter==="all"||r.kind===this._filter);
       const small=visible.filter(r=>numeric(r.allocation[c])&&Number(r.allocation[c])<2),main=visible.filter(r=>!small.includes(r));
-      const chart=graph(this._history?.points,this._locale,c,45*60000);
+      const history=this._history;
+      const historyPoints=history&&(!history.scope||history.scope===d.scope)&&(!history.currency||history.currency===c)&&(!history.period||history.period===this._period)?history.points:[];
+      const chart=graph(historyPoints,this._locale,c,45*60000);
       const status=!s.revx_enabled?t.inactive:d.balances_stale?t.stale:t.fresh;
       const value=total.complete?total.value:total.priced_subtotal;
       this.shadowRoot.innerHTML=css+`<ha-card>${header}
         <div class="section-top"><span class="value-label">${esc(total.complete?t.total:t.partial)}</span><span class="badge ${d.balances_stale?"warn":""}">${esc(status)}</span></div>
-        <div class="hero">${esc(this._money(value))}</div><div class="subline">${esc(t.current)}${!total.complete?` · ${total.priced_count}/${total.holding_count}`:""}</div>
+        <div class="hero">${esc(this._money(value))}</div>${this._periodChange(historyPoints,this._period)}<div class="subline">${esc(t.current)}${!total.complete?` · ${total.priced_count}/${total.holding_count}`:""}</div>
         <div class="metrics">${this._metric(t.cash,this._money(total.cash))}${this._metric(t.holdings,String(rows.length))}
         ${this._metric(t.cap,"—")}${this._metric(t.performance,"—")}</div><div class="note">${esc(t.pending)}</div>
         <div class="footer"><span>${esc(t.last)}: ${esc(this._date(d.balance_as_of))}</span><button class="refresh" data-act="manual" ${(!s.manual_balance_available||this._manualPending)?"disabled":""}>${esc(t.refresh)}</button></div>
@@ -228,7 +310,7 @@
         ${small.length?`<button class="small" data-act="small" aria-expanded="${this._showSmall}">${this._showSmall?"⌃":"⌄"} ${esc(t.small)} (${small.length})</button>${this._showSmall?small.map(r=>this._row(r,rows.indexOf(r))).join(""):""}`:""}</div>
         <div class="section"><button class="section-toggle" data-act="allocation" aria-expanded="${this._showAllocation}">${esc(t.allocation)}<span>${this._showAllocation?"⌃":"⌄"}</span></button>${this._showAllocation?this._allocation(rows,total):""}</div>
         <div class="section"><button class="section-toggle" data-act="transactions" aria-expanded="${this._showTransactions}">${esc(t.transactions)} · ${esc(d.inbox.unique_transactions??0)}<span>${this._showTransactions?"⌃":"⌄"}</span></button>
-        ${this._showTransactions?`<div class="metrics compact">${this._metric(t.observed,d.inbox.unique_transactions??0)}${this._metric(t.booked,d.journal_event_count??0)}${this._metric(t.revisions,d.inbox.references_with_revisions??0)}</div><p class="note">${esc(t.notBooked)}</p>`:""}</div>${this._importPanel()}</ha-card>`;
+        ${this._showTransactions?`<div class="metrics compact">${this._metric(t.observed,d.inbox.unique_transactions??0)}${this._metric(t.booked,d.journal_event_count??0)}${this._metric(t.revisions,d.inbox.references_with_revisions??0)}${this._metric(this._lang==="sv"?"Bokförda Revolut X-köp":"Booked Revolut X purchases",d.inbox.booked_revx_purchases??0)}</div><p class="note">${esc(t.notBooked)}</p>`:""}</div>${this._revxPanel()}${this._importPanel()}</ha-card>`;
     }
   }
   class MyPortfolioCardEditor extends HTMLElement {

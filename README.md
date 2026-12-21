@@ -2,7 +2,13 @@
 
 Independent Home Assistant portfolio manager, companion to MarketInsights. Actual transactions only; no simulated executions, trading or broker order interface.
 
-**Development status:** 2026.12.0b6 scheduler and current FX valuation fixes on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+**Development status:** 2026.12.0b7 reviewed initial crypto import and cost-basis graphs on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+
+## b7
+- Period value / price change from first and last observed points, actual coverage dates, dynamic price precision. Portfolio value change is not cash-flow-adjusted return.
+- Moving-average cost basis including acquisition fees in proven currencies, per-holding unrealized P/L and chronological basis/transaction overlay. No fabricated FX or cost basis; unsupported histories remain unavailable.
+- Admin-only, explicitly reviewed initial Revolut X import for complete external fiat buys from a zero opening balance, only where all reported net received quantities reconcile exactly. Atomic local journal, stable hashed references, no automatic booking. Historical holdings before this window remain unverified.
+- [b7 acceptance guide](docs/b7-acceptance.md).
 
 ## b6
 - Both recurring HA callbacks run on the event loop. Dashboard status exposes last automatic poll and valuation timer ticks (reset on integration reload); existing broker cadence and manual cooldown unchanged.

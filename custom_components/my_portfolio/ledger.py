@@ -205,7 +205,7 @@ class Ledger:
             raise InvalidJournal("Batch must contain 1–500 events")
         return [normalize_event(row) for row in rows]
 
-    def import_batch(self, plan, *, preview=False):
+    def import_batch(self, plan, *, preview=False, exclusive_account=None):
         """Use identical validation for preview and commit, including catalogs."""
         accounts = [normalize_account(r) for r in plan["accounts"]]
         assets = [normalize_asset(r) for r in plan["assets"]]
@@ -221,6 +221,11 @@ class Ledger:
                         raise InvalidJournal("Catalog identity already exists with different metadata")
                     if old is None:
                         db.execute(f"INSERT INTO {table} VALUES (?,?)", (row["id"],payload))
+            if exclusive_account is not None:
+                planned = {digest([e[k] for k in ("source","scope","external_id")]) for e in events}
+                existing = {r[0] for r in db.execute("SELECT DISTINCT event_id FROM postings WHERE account=?", (exclusive_account,))}
+                if not existing <= planned:
+                    raise InvalidJournal("Account has events outside this initial import; review required")
             result = self._append_events(db,events)
             if preview:
                 db.rollback()
@@ -309,7 +314,7 @@ class Ledger:
             elif kind == "sell" and (assets[c["asset"]] != "cash" or assets[d["asset"]] == "cash"):
                 raise InvalidJournal("Sell requires instrument debit and cash credit")
 
-    def snapshot(self):
+    def snapshot(self, include_events=False):
         """Consistent read; never claim balances are market valuations."""
         with closing(self.connect()) as db, db, localcontext() as ctx:
             ctx.prec = 80
@@ -321,9 +326,10 @@ class Ledger:
                 key = (account, asset)
                 totals[key] = totals.get(key, Decimal(0)) + Decimal(amount)
             count = db.execute("SELECT count(*) FROM events").fetchone()[0]
+            events = [json.loads(p) for (p,) in db.execute("SELECT payload FROM events ORDER BY at,id")] if include_events else None
         return {"schema": SCHEMA, "accounts": accounts, "assets": assets, "event_count": count,
                 "balances": [{"account": a, "asset": s, "amount": format(v, "f")} for (a, s), v in sorted(totals.items())],
-                "negative_balances": sum(v < 0 for v in totals.values())}
+                "negative_balances": sum(v < 0 for v in totals.values()), **({"events":events} if include_events else {})}
 
     def history(self, *, limit=100, offset=0):
         if type(limit) is not int or not 1 <= limit <= 500 or type(offset) is not int or not 0 <= offset <= 1000000:

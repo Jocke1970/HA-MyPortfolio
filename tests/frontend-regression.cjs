@@ -4,7 +4,8 @@ class Element {
   constructor(){this.isConnected=true;}
   attachShadow(){this.shadowRoot={innerHTML:"",addEventListener(){}};}
 }
-const context={HTMLElement:Element,customElements:{get:k=>registry.get(k),define:(k,v)=>registry.set(k,v)},window:{},setInterval:()=>1,clearInterval(){},Intl,Date,Map,console};
+class Clock extends Date { static now(){return Date.parse("2026-01-02T00:00:00Z");} }
+const context={HTMLElement:Element,customElements:{get:k=>registry.get(k),define:(k,v)=>registry.set(k,v)},window:{},setInterval:()=>1,clearInterval(){},Intl,Date:Clock,Map,console};
 vm.runInNewContext(fs.readFileSync("custom_components/my_portfolio/www/my-portfolio-card.js","utf8"),context);
 const Card=registry.get("my-portfolio-card");
 const card=new Card();card.setConfig({language:"sv"});
@@ -29,6 +30,22 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(card.shadowRoot.innerHTML,/Valutakurs/);
  card._currency="USD";
 
+ // Verify chart changes, historical crossing, review guard and price display.
+ row.cost_basis={currencies:{USD:{average:"100.5",invested:"0.1005",unrealized:"0.1",unrealized_pct:"10"}},timeline:[{at:"2025-12-31T23:59:00Z",kind:"buy",average:{USD:"100.5"}}]};
+ card._render();
+ assert.match(card.shadowRoot.innerHTML,/Kursförändring/);
+ assert.match(card.shadowRoot.innerHTML,/Ofullständig periodhistorik/);
+ assert.match(card.shadowRoot.innerHTML,/stroke="#f06674"/);
+ assert.match(card.shadowRoot.innerHTML,/stroke="#48dfa0"/);
+ assert.match(card.shadowRoot.innerHTML,/Genomsnittligt anskaffningspris/);
+ assert.match(card.shadowRoot.innerHTML,/Orealiserat/);
+ card._currency="SEK";
+ assert.match(card._money(1486.925932,"equity"),/1[\s\u00a0]486,93/);
+ card._currency="USD";
+ card._revxOpen=true;card._revxPreview={preview_token:"opaque",new_count:2,start_ms:0,end_ms:1,purchases:[]};
+ card._revxReviewed=false;card._render();
+ assert.match(card.shadowRoot.innerHTML,/data-act="revxcommit" disabled/);
+ await card._reviewRevx(true);assert(!calls.some(x=>x[2]?.action==="revx_import_commit"));
  await card._manual();assert(!calls.some(x=>x[0]==="POST"));
  card._data.totals.USD={complete:false,value:null,priced_subtotal:null,priced_count:0,holding_count:1};card._render();
  assert.match(card.shadowRoot.innerHTML,/Värderat delbelopp/);
