@@ -8,6 +8,7 @@ import sqlite3
 
 from .providers.market_insights_bridge import select_quote
 from .cost_basis import positions, row_basis
+from .performance import summary as performance_summary
 
 # Explicit provider identities, never a generic ticker-to-asset guess.
 COINS = {
@@ -135,10 +136,11 @@ def score(states, instrument, now):
     return result
 
 
-def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=None):
+def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=None, evidence=None):
     rows = []
     journal = journal or {}
-    basis = positions(journal, now)
+    evidence=evidence or {}
+    basis = positions(journal, now, evidence)
     inbox = dict(inbox or {})
     inbox["booked_revx_purchases"] = sum(e["source"]=="revolut_x" and e["scope"]=="revx:book" and e["kind"]=="buy" for e in journal.get("events",[]))
     with localcontext() as ctx:
@@ -205,11 +207,13 @@ def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=
             for r in rows:
                 r.setdefault("allocation",{})[target] = (decimal_string(number(r["values"][target])/subtotal*100)
                    if complete and subtotal>0 and r["values"][target] is not None else None)
+        performance,missing_flows=performance_summary(journal,balances,status,inbox,rows,totals,evidence,now)
         rows.sort(key=lambda r:(number(r["values"]["SEK"]) is None,-(number(r["values"]["SEK"]) or 0),r["symbol"]))
         return {"schema":1,"scope":scope,"balances_available":balances is not None,
                 "balances_stale":status.get("balance_stale",True),"balance_as_of":status.get("last_balance_success"),
                 "valuation_as_of":now.isoformat(),"status":status,"holdings":rows,"totals":totals,
-                "inbox":inbox,"journal_event_count":ledger_count,"performance_available":False,
+                "inbox":inbox,"journal_event_count":ledger_count,"performance_available":False,"performance_summary":performance,"missing_external_flows":missing_flows,
+                "historical_fx_status":{"matched":len(evidence.get("market",{})),"candidates":evidence.get("candidate_count",0),"confirmed_external_flows":len(evidence.get("external",{}))},
                 "valuation_basis":"latest_known_broker_balances_and_observed_market_quotes"}
 
 

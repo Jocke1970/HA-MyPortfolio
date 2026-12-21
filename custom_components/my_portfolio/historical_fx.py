@@ -1,0 +1,137 @@
+"""Append-only valuation evidence; existing MarketInsights quotes are read-only."""
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation, localcontext
+import json
+from pathlib import Path
+import sqlite3
+
+from .ledger import digest, decimal_text, InvalidJournal
+
+PAIR = "fx:USD:SEK"
+TARGETS = ("SEK","USD")
+MAX_AGE = timedelta(minutes=60)
+
+
+def utc(dt):
+    return dt.astimezone(timezone.utc).isoformat(timespec="microseconds")
+
+
+def event_key(event):
+    return digest([event[k] for k in ("source","scope","external_id")])
+
+
+def mi_path(hass):
+    """Match the same loaded coordinator as MarketInsights local-history API."""
+    entries = [e for e in hass.config_entries.async_entries("market_insights")
+               if e.state.value=="loaded" and getattr(e,"runtime_data",None)]
+    if len(entries)!=1:
+        return None
+    store=getattr(entries[0].runtime_data,"store",None)
+    return getattr(store,"path",None)
+
+
+def eligible(event, asset):
+    # PP cash deposit timestamps are date-only/manual records, NOT bank-time proof.
+    if event["source"]=="portfolio_performance" and event["kind"] not in ("buy","sell"):
+        return False
+    return event["source"] in ("portfolio_performance","revolut_x") and asset in ("cash:SEK","cash:USD")
+
+
+def prior_quote(db, at):
+    row=db.execute("SELECT observed,received,price FROM quotes WHERE instrument=? AND currency='SEK' AND source='twelve_data' "
+                   "AND observed>=? AND observed<=? AND received<=? ORDER BY observed DESC LIMIT 1",
+                   (PAIR,utc(at-MAX_AGE),utc(at),utc(at))).fetchone()
+    if not row:
+        return None
+    observed,received,raw=row
+    t,r=datetime.fromisoformat(observed),datetime.fromisoformat(received)
+    rate=Decimal(raw)
+    if t.utcoffset() is None or r.utcoffset() is None or not at-MAX_AGE<=t<=r<=at or not rate.is_finite() or rate<=0:
+        return None
+    return {"rate":str(rate),"observed_at":utc(t),"received_at":utc(r),"source":"market_insights:twelve_data",
+            "method":"prior_observed_reference","pair":"USD/SEK"}
+
+
+class HistoricalFX:
+    def __init__(self,directory):
+        self.path=Path(directory)/"historical_fx.sqlite3"
+        with closing(self.connect()) as db,db:
+            db.execute("CREATE TABLE IF NOT EXISTS evidence (event_key TEXT PRIMARY KEY, payload TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS external_flow (event_key TEXT PRIMARY KEY, payload TEXT NOT NULL)")
+            for table in ("evidence","external_flow"):
+                for action in ("UPDATE","DELETE"):
+                    db.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_{table}_{action.lower()} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable FX evidence'); END")
+        self.path.chmod(0o600)
+
+    def connect(self):
+        return sqlite3.connect(self.path,timeout=5)
+
+    def collect(self,journal,market_path,now):
+        events=journal.get("events",[])
+        candidates={event_key(e):e for e in events if any(eligible(e,p["asset"]) for p in e["postings"])}
+        with closing(self.connect()) as db:
+            cached={k:json.loads(p) for k,p in db.execute("SELECT event_key,payload FROM evidence")}
+            actual={k:json.loads(p) for k,p in db.execute("SELECT event_key,payload FROM external_flow")}
+        missing={k:e for k,e in candidates.items() if k not in cached}
+        new={}
+        if market_path and missing:
+            try:
+                uri=Path(market_path).resolve().as_uri()+"?mode=ro"
+                with closing(sqlite3.connect(uri,uri=True,timeout=3)) as src:
+                    src.execute("PRAGMA query_only=ON")
+                    src.execute("BEGIN")
+                    if src.execute("PRAGMA user_version").fetchone()[0]!=1:
+                        raise ValueError("Unsupported MarketInsights store")
+                    for k,e in missing.items():
+                        at=datetime.fromisoformat(e["at"])
+                        if at<=now:
+                            q=prior_quote(src,at)
+                            if q:
+                                new[k]=q
+            except (OSError,sqlite3.Error,ValueError,TypeError,ArithmeticError):
+                new={}
+        if new:
+            with closing(self.connect()) as db,db:
+                db.executemany("INSERT OR IGNORE INTO evidence VALUES (?,?)",[(k,json.dumps(p)) for k,p in new.items()])
+                cached={k:json.loads(p) for k,p in db.execute("SELECT event_key,payload FROM evidence")}
+        return {"market":{k:v for k,v in cached.items() if k in candidates},
+                "external":actual,"candidate_count":len(candidates)}
+
+    def confirm_flow(self,journal,key,sek_amount,reference):
+        # Actual amount, not a fictional rate or exact time on a date-only PP deposit.
+        e=next((x for x in journal.get("events",[]) if event_key(x)==key),None)
+        if not e or e["source"]!="portfolio_performance" or e["kind"] not in ("deposit","withdrawal") or len(e["postings"])!=1:
+            raise InvalidJournal("Unsupported external flow")
+        p=e["postings"][0]
+        if p["asset"]!="cash:USD" or p["role"]!="principal":
+            raise InvalidJournal("Only isolated USD external flows are supported")
+        amount=Decimal(decimal_text(sek_amount))
+        if amount<=0 or not isinstance(reference,str) or not reference.strip() or len(reference)>160:
+            raise InvalidJournal("Positive SEK amount and evidence reference required")
+        data={"sek_amount":str(amount),"reference":reference.strip(),"method":"user_confirmed_external_flow"}
+        payload=json.dumps(data,sort_keys=True)
+        with closing(self.connect()) as db,db:
+            db.execute("BEGIN IMMEDIATE")
+            old=db.execute("SELECT payload FROM external_flow WHERE event_key=?",(key,)).fetchone()
+            if old and old[0]!=payload:
+                raise InvalidJournal("Existing flow evidence differs; explicit correction workflow required")
+            db.execute("INSERT OR IGNORE INTO external_flow VALUES (?,?)",(key,payload))
+        return {"confirmed":True,"duplicate":old is not None}
+
+
+def converted(post,event,target,evidence):
+    cur=post["asset"].removeprefix("cash:")
+    amount=Decimal(post["amount"])
+    if cur==target:
+        return amount,False
+    if target=="SEK" and post.get("fx_to_sek"):
+        return amount*Decimal(post["fx_to_sek"]),False
+    ext=evidence.get("external",{}).get(event_key(event))
+    if ext and target=="SEK" and cur=="USD" and event["kind"] in ("deposit","withdrawal"):
+        return Decimal(ext["sek_amount"])*(1 if amount>0 else -1),False
+    q=evidence.get("market",{}).get(event_key(event))
+    if q and {cur,target}=={"SEK","USD"}:
+        rate=Decimal(q["rate"])
+        return (amount*rate if cur=="USD" else amount/rate),True
+    return None,False

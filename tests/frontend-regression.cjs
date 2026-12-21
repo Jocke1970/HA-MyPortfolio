@@ -42,6 +42,13 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  card._currency="SEK";
  assert.match(card._money(1486.925932,"equity"),/1[\s\u00a0]486,93/);
  card._currency="USD";
+ card._data.performance_summary={USD:{net_invested:"100",unrealized_holdings:"10",total_result:"12",net_market_fx:true,unrealized_market_fx:false,market_fx:true,basis_count:1,security_count:1,net_flow_count:1,flow_count:1,cash_flow_complete:true}};
+ card._data.missing_external_flows=[{key:"fake",at:"2026-01-01T00:00:00Z",amount:"100",kind:"deposit"}];
+ card._flowOpen=true;card._render();
+ assert.match(card.shadowRoot.innerHTML,/Totalt resultat/);
+ assert.match(card.shadowRoot.innerHTML,/Historisk marknads-FX/);
+ assert.match(card.shadowRoot.innerHTML,/data-act="flowconfirm"[^>]+disabled/);
+ await card._confirmFlow("fake");assert(!calls.some(x=>x[2]?.action==="confirm_external_flow"));
  card._revxOpen=true;card._revxPreview={preview_token:"opaque",new_count:2,start_ms:0,end_ms:1,purchases:[]};
  card._revxReviewed=false;card._render();
  assert.match(card.shadowRoot.innerHTML,/data-act="revxcommit" disabled/);

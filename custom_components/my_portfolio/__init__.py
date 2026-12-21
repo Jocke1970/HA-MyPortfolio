@@ -20,6 +20,7 @@ class RuntimeData:
     frontend_status: str = "manual_required"
     last_poll_timer: str | None = None
     last_valuation_timer: str | None = None
+    historical_fx: object = None
 
     async def manual_refresh(self):
         if self.start_poll is None or (self.task is not None and not self.task.done()):
@@ -56,6 +57,7 @@ async def async_setup_entry(hass, entry):
     from .revolut_inbox import Inbox
     from .dashboard import Valuations, build_dashboard, market_states
     from .frontend import async_register_frontend
+    from .historical_fx import HistoricalFX
     from datetime import datetime, timezone
     import logging
     from .providers.revolut_x import Client, load_credentials
@@ -71,6 +73,7 @@ async def async_setup_entry(hass, entry):
         inbox = await hass.async_add_executor_job(Inbox, directory)
         cached = await hass.async_add_executor_job(inbox.load)
         valuations = await hass.async_add_executor_job(Valuations, directory)
+        historical_fx = await hass.async_add_executor_job(HistoricalFX, directory)
     except (OSError, RuntimeError, sqlite3.Error, ValueError) as exc:
         raise ConfigEntryNotReady("Local portfolio setup unavailable") from exc
 
@@ -83,7 +86,7 @@ async def async_setup_entry(hass, entry):
 
     revx = RevolutSync(options, prior, store, hass.async_add_executor_job, client_factory,
                        storage_ok=storage_ok, inbox=inbox, cached=cached)
-    runtime = RuntimeData(ledger, revx, valuations=valuations)
+    runtime = RuntimeData(ledger, revx, valuations=valuations, historical_fx=historical_fx)
     entry.runtime_data = runtime
     if not hass.data.get(DOMAIN + "_http_registered"):
         hass.http.register_view(PortfolioView())

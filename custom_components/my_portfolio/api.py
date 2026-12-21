@@ -12,6 +12,7 @@ from .revolut_inbox import fee_diagnostics
 from .dashboard import build_dashboard, market_states
 from .pp_import import preview as pp_preview
 from .revx_import import preview as revx_import_preview
+from .historical_fx import mi_path
 
 
 class PortfolioView(HomeAssistantView):
@@ -43,8 +44,10 @@ class PortfolioView(HomeAssistantView):
             elif view in ("dashboard", "dashboard_status"):
                 count = await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
                 inbox = await hass.async_add_executor_job(runtime.revx.inbox.summary)
+                now=datetime.now(timezone.utc)
+                evidence=await hass.async_add_executor_job(runtime.historical_fx.collect,count,mi_path(hass),now)
                 data = build_dashboard(runtime.revx.balances, runtime.revx.status(), market_states(hass),
-                                       datetime.now(timezone.utc), inbox, count["event_count"], count)
+                                       now, inbox, count["event_count"], count,evidence)
                 data["frontend_status"] = runtime.frontend_status
                 if view == "dashboard_status":
                     from collections import Counter
@@ -56,7 +59,9 @@ class PortfolioView(HomeAssistantView):
                             "valuation_complete":{c:t["complete"] for c,t in data["totals"].items()},
                             "performance_available":False, "journal_event_count":data["journal_event_count"],
                             "last_poll_timer":runtime.last_poll_timer,
-                            "last_valuation_timer":runtime.last_valuation_timer}
+                            "last_valuation_timer":runtime.last_valuation_timer,
+                            "historical_fx_status":data["historical_fx_status"],
+                            "performance_coverage":{c:{k:v for k,v in p.items() if k in ("basis_count","security_count","net_flow_count","flow_count","cash_flow_complete","scope_complete","market_fx")} for c,p in data["performance_summary"].items()}}
             elif view == "valuation_history":
                 journal = await hass.async_add_executor_job(ledger.snapshot)
                 scope = "combined" if any(a["id"].startswith("pp:") for a in journal["accounts"]) else "revolut_x"
@@ -119,6 +124,13 @@ class PortfolioView(HomeAssistantView):
                 return self._response(result)
             if request.content_length > 524288:
                 raise InvalidJournal("Expected bounded JSON request")
+            if body["action"] == "confirm_external_flow":
+                d=body["data"]
+                if not isinstance(d,dict) or set(d)!={"key","sek_amount","reference","reviewed"} or d["reviewed"] is not True:
+                    raise InvalidJournal("Explicit review required")
+                journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
+                result=await hass.async_add_executor_job(runtime.historical_fx.confirm_flow,journal,d["key"],d["sek_amount"],d["reference"])
+                return self._response(result)
             if body["action"] in ("revx_import_preview","revx_import_commit"):
                 d=body["data"]
                 commit=body["action"]=="revx_import_commit"

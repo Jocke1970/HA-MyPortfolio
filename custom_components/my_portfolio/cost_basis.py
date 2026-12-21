@@ -2,9 +2,11 @@
 from decimal import Decimal, localcontext
 from collections import defaultdict
 from datetime import datetime
+from .historical_fx import converted, event_key
 
 
-def positions(journal, now):
+def positions(journal, now, evidence=None):
+    evidence=evidence or {}
     assets = {a["id"]:a for a in journal.get("assets",[])}
     events = defaultdict(list)
     for e in journal.get("events",[]):
@@ -17,6 +19,7 @@ def positions(journal, now):
             qty = Decimal(0)
             costs = {"SEK":Decimal(0),"USD":Decimal(0)}
             series = []
+            estimated = {"SEK":False,"USD":False}
             valid = True
             times = set()
             for e in entries:
@@ -42,12 +45,12 @@ def positions(journal, now):
                     for target in costs:
                         total=Decimal(0)
                         for p in cash:
-                            cur=assets[p["asset"]]["symbol"]
-                            rate=Decimal(1) if cur==target else Decimal(p["fx_to_sek"]) if target=="SEK" and p.get("fx_to_sek") else None
-                            if rate is None:
+                            value,reference=converted(p,e,target,evidence)
+                            if value is None:
                                 total=None
                                 break
-                            total-=Decimal(p["amount"])*rate
+                            total-=value
+                            estimated[target] |= reference
                         costs[target]=costs[target]+total if costs[target] is not None and total is not None else None
                 else:
                     if delta>=0 or before+delta<0 or before<=0:
@@ -58,9 +61,12 @@ def positions(journal, now):
                 qty+=delta
                 if qty==0:
                     costs={c:Decimal(0) for c in costs}
-                series.append({"at":e["at"],"kind":e["kind"],"average":{c:format(v/qty,"f") if v is not None and qty>0 else None for c,v in costs.items()}})
+                    estimated={c:False for c in costs}
+                ref=evidence.get("market",{}).get(event_key(e)) if all(k in e for k in ("source","scope","external_id")) else None
+                series.append({"at":e["at"],"kind":e["kind"],"average":{c:format(v/qty,"f") if v is not None and qty>0 else None for c,v in costs.items()},
+                               "fx_reference":ref})
             if valid and qty>0:
-                results[(account,asset)]={"quantity":qty,"costs":costs,"series":series}
+                results[(account,asset)]={"quantity":qty,"costs":costs,"series":series,"market_fx":estimated}
     return results
 
 
@@ -75,5 +81,6 @@ def row_basis(position, units, values):
         out[cur]={"invested":format(cost,"f") if cost is not None else None,
                   "average":format(cost/units,"f") if cost is not None else None,
                   "unrealized":format(pnl,"f") if pnl is not None else None,
-                  "unrealized_pct":format(pnl/cost*100,"f") if pnl is not None and cost>0 else None}
+                  "unrealized_pct":format(pnl/cost*100,"f") if pnl is not None and cost>0 else None,
+                  "market_fx":position["market_fx"][cur]}
     return {"currencies":out,"timeline":position["series"],"method":"moving_average"}

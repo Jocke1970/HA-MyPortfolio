@@ -1,12 +1,12 @@
-/* HA-MyPortfolio Premium b7. No third-party scripts or client-side credentials. */
+/* HA-MyPortfolio Premium b8. No third-party scripts or client-side credentials. */
 (() => {
   "use strict";
-  const VERSION = "2026.12.0b7";
+  const VERSION = "2026.12.0b8";
   const PERIODS = ["24H","7D","30D","90D","YTD","1Y","ALL"];
   const ASSET_PERIODS = {"24H":24,"7D":168,"30D":720,"1Y":8760};
   const I18N = {
-    sv: {change:"Värdeförändring",priceChange:"Kursförändring",shortHistory:"Ofullständig periodhistorik",coverage:"Observerad period",basis:"Genomsnittligt anskaffningspris",invested:"Anskaffningsvärde",pnl:"Orealiserat",buy:"Köp",sell:"Sälj",scope:"Revolut X · observerat innehav",total:"Portföljvärde",partial:"Värderat delbelopp", cash:"Likvida medel",holdings:"Innehav",performance:"Avkastning",pending:"Bokföring ej verifierad",last:"Saldouppdatering",next:"Nästa manuella uppdatering",ready:"Tillgänglig",refresh:"Uppdatera saldo",loading:"Hämtar portfölj…",error:"Portföljdata kunde inte hämtas",retry:"Försök igen",stale:"Inaktuella saldon",fresh:"Saldo synkroniserat",inactive:"Synk avstängd",unavailable:"Saknas",price:"Kurs",value:"Värde",quantity:"Antal",share:"Andel",risk:"Risk",score:"Market Score",analysis:"Marknadssignal",quote:"Källa",fx:"Valutakurs",closed:"Stängd marknad",small:"Små innehav",allocation:"Fördelning",transactions:"Transaktioner",observed:"Importerade observationer",booked:"Bokförda händelser",revisions:"Ändrade observationer",history:"Portföljutveckling",historyNote:"Observerade värderingar med senast kända innehav. Inte avkastning; historik samlas från installation.",waiting:"Inväntar fler verifierade kurspunkter",marketHistory:"Kursutveckling",marketUnavailable:"Ingen tillgänglig kurshistorik för denna tillgång",noHoldings:"Inga innehav rapporterade",noBalance:"Inväntar saldosynk",unpriced:"Kurs saknas",unmapped:"Tillgång ej kopplad",ambiguous:"Tvetydig kurskälla",staleQuote:"För gammal kurs",missingFx:"Valutakurs saknas",showLow:"Visa små innehav",hideLow:"Dölj små innehav",manualFail:"Saldo kunde inte uppdateras",cashType:"Kontanter",cryptoType:"Krypto",admin:"Kortet kräver HA-administratör",cap:"Nettoinsatt",realized:"Realiserat",unrealized:"Orealiserat",day:"Idag",current:"Marknadsvärde, ej verifierad avkastning",notBooked:"Importkö – observationer kräver granskning"},
-    en: {change:"Value change",priceChange:"Price change",shortHistory:"Incomplete period history",coverage:"Observed period",basis:"Average acquisition price",invested:"Cost basis",pnl:"Unrealized",buy:"Buy",sell:"Sell",scope:"Revolut X · observed holdings",total:"Portfolio value",partial:"Priced subtotal",cash:"Available cash balance",holdings:"Holdings",performance:"Return",pending:"Journal not verified",last:"Balance updated",next:"Next manual refresh",ready:"Available",refresh:"Refresh balance",loading:"Loading portfolio…",error:"Could not load portfolio data",retry:"Try again",stale:"Stale balances",fresh:"Balance synchronized",inactive:"Sync disabled",unavailable:"Unavailable",price:"Price",value:"Value",quantity:"Quantity",share:"Weight",risk:"Risk",score:"Market Score",analysis:"Market signal",quote:"Source",fx:"Exchange rate",closed:"Market closed",small:"Small holdings",allocation:"Allocation",transactions:"Transactions",observed:"Imported observations",booked:"Booked events",revisions:"Evidence revisions",history:"Portfolio history",historyNote:"Observed values using last known holdings. Not returns; history starts with installation.",waiting:"Waiting for more verified observations",marketHistory:"Price history",marketUnavailable:"No price history available for this asset",noHoldings:"No holdings reported",noBalance:"Waiting for balance sync",unpriced:"Price unavailable",unmapped:"Unmapped asset",ambiguous:"Ambiguous quote",staleQuote:"Stale quote",missingFx:"FX unavailable",showLow:"Show small holdings",hideLow:"Hide small holdings",manualFail:"Balance refresh failed",cashType:"Cash",cryptoType:"Crypto",admin:"Card requires a HA administrator",cap:"Net invested",realized:"Realized",unrealized:"Unrealized",day:"Today",current:"Market value, not verified returns",notBooked:"Inbox – observations require review"}
+    sv: {totalResult:"Totalt resultat",unrealizedHoldings:"Orealiserat (innehav)",fxReference:"Historisk marknads-FX, ej faktisk växlingskurs",tradeCoverage:"Tillgänglig handelshistorik · periodtäckning ej verifierad",basisLatest:"Anskaffningspris (senast)",change:"Värdeförändring",priceChange:"Kursförändring",shortHistory:"Ofullständig periodhistorik",coverage:"Observerad period",basis:"Genomsnittligt anskaffningspris",invested:"Anskaffningsvärde",pnl:"Orealiserat",buy:"Köp",sell:"Sälj",scope:"Revolut X · observerat innehav",total:"Portföljvärde",partial:"Värderat delbelopp", cash:"Likvida medel",holdings:"Innehav",performance:"Avkastning",pending:"Bokföring ej verifierad",last:"Saldouppdatering",next:"Nästa manuella uppdatering",ready:"Tillgänglig",refresh:"Uppdatera saldo",loading:"Hämtar portfölj…",error:"Portföljdata kunde inte hämtas",retry:"Försök igen",stale:"Inaktuella saldon",fresh:"Saldo synkroniserat",inactive:"Synk avstängd",unavailable:"Saknas",price:"Kurs",value:"Värde",quantity:"Antal",share:"Andel",risk:"Risk",score:"Market Score",analysis:"Marknadssignal",quote:"Källa",fx:"Valutakurs",closed:"Stängd marknad",small:"Små innehav",allocation:"Fördelning",transactions:"Transaktioner",observed:"Importerade observationer",booked:"Bokförda händelser",revisions:"Ändrade observationer",history:"Portföljutveckling",historyNote:"Observerade värderingar med senast kända innehav. Inte avkastning; historik samlas från installation.",waiting:"Inväntar fler verifierade kurspunkter",marketHistory:"Kursutveckling",marketUnavailable:"Ingen tillgänglig kurshistorik för denna tillgång",noHoldings:"Inga innehav rapporterade",noBalance:"Inväntar saldosynk",unpriced:"Kurs saknas",unmapped:"Tillgång ej kopplad",ambiguous:"Tvetydig kurskälla",staleQuote:"För gammal kurs",missingFx:"Valutakurs saknas",showLow:"Visa små innehav",hideLow:"Dölj små innehav",manualFail:"Saldo kunde inte uppdateras",cashType:"Kontanter",cryptoType:"Krypto",admin:"Kortet kräver HA-administratör",cap:"Nettoinsatt",realized:"Realiserat",unrealized:"Orealiserat",day:"Idag",current:"Marknadsvärde, ej verifierad avkastning",notBooked:"Importkö – observationer kräver granskning"},
+    en: {totalResult:"Total result",unrealizedHoldings:"Unrealized (holdings)",fxReference:"Historical market FX, not executed exchange rate",tradeCoverage:"Available trading history · period coverage unverified",basisLatest:"Acquisition price (latest)",change:"Value change",priceChange:"Price change",shortHistory:"Incomplete period history",coverage:"Observed period",basis:"Average acquisition price",invested:"Cost basis",pnl:"Unrealized",buy:"Buy",sell:"Sell",scope:"Revolut X · observed holdings",total:"Portfolio value",partial:"Priced subtotal",cash:"Available cash balance",holdings:"Holdings",performance:"Return",pending:"Journal not verified",last:"Balance updated",next:"Next manual refresh",ready:"Available",refresh:"Refresh balance",loading:"Loading portfolio…",error:"Could not load portfolio data",retry:"Try again",stale:"Stale balances",fresh:"Balance synchronized",inactive:"Sync disabled",unavailable:"Unavailable",price:"Price",value:"Value",quantity:"Quantity",share:"Weight",risk:"Risk",score:"Market Score",analysis:"Market signal",quote:"Source",fx:"Exchange rate",closed:"Market closed",small:"Small holdings",allocation:"Allocation",transactions:"Transactions",observed:"Imported observations",booked:"Booked events",revisions:"Evidence revisions",history:"Portfolio history",historyNote:"Observed values using last known holdings. Not returns; history starts with installation.",waiting:"Waiting for more verified observations",marketHistory:"Price history",marketUnavailable:"No price history available for this asset",noHoldings:"No holdings reported",noBalance:"Waiting for balance sync",unpriced:"Price unavailable",unmapped:"Unmapped asset",ambiguous:"Ambiguous quote",staleQuote:"Stale quote",missingFx:"FX unavailable",showLow:"Show small holdings",hideLow:"Hide small holdings",manualFail:"Balance refresh failed",cashType:"Cash",cryptoType:"Crypto",admin:"Card requires a HA administrator",cap:"Net invested",realized:"Realized",unrealized:"Unrealized",day:"Today",current:"Market value, not verified returns",notBooked:"Inbox – observations require review"}
   };
   const PALETTE = ["#4ed9a2","#61a5fa","#a58cf5","#f8b86b","#ee8aa3","#69c9cf"];
   const SYM = {BTC:"₿",ETH:"Ξ",SOL:"≋",ZKJ:"Z",DOGE:"Ð",PEPE:"P",XRP:"X",ADA:"A",SEK:"kr",USD:"$"};
@@ -62,7 +62,7 @@
     const money=new Intl.NumberFormat(locale,{style:"currency",currency,maximumFractionDigits:precision(Math.min(Math.abs(lo),Math.abs(hi)),kind)});
     for(const e of steps.filter(e=>e.t>=first&&e.t<=last.t)){
       if(!["buy","sell"].includes(e.kind))continue;
-      markers+=`<g><line x1="${x(e.t)}" x2="${x(e.t)}" y1="9" y2="132" stroke="${e.kind==="buy"?POS:NEG}" opacity=".5" stroke-dasharray="2 4"/><text x="${x(e.t)}" y="12" font-size="9" text-anchor="middle" fill="${e.kind==="buy"?POS:NEG}">${e.kind==="buy"?"B":"S"}</text><title>${esc((labels[e.kind]||e.kind)+" · "+new Date(e.t).toLocaleString(locale))}</title></g>`;
+      markers+=`<g><line x1="${x(e.t)}" x2="${x(e.t)}" y1="9" y2="132" stroke="${e.kind==="buy"?POS:NEG}" opacity=".5" stroke-dasharray="2 4"/><text x="${x(e.t)}" y="12" font-size="9" text-anchor="middle" fill="${e.kind==="buy"?POS:NEG}">${e.kind==="buy"?(labels.buy==="Köp"?"K":"B"):"S"}</text><title>${esc((labels[e.kind]||e.kind)+" · "+new Date(e.t).toLocaleString(locale))}</title></g>`;
     }
     const pointColor=v=>timeline===null?periodColor:color(v.v,refAt(v.t));
     return `<div class="chart"><svg viewBox="0 0 600 145" preserveAspectRatio="none" role="img" aria-label="${esc(money.format(lo)+" – "+money.format(hi))}">
@@ -78,10 +78,12 @@
       this._currency="SEK"; this._expanded=null; this._showSmall=false; this._showAllocation=true; this._showTransactions=false;
       this._filter="all"; this._ppOpen=false; this._ppXml=null; this._ppTimezone="Europe/Stockholm"; this._ppMappings={}; this._ppPreview=null; this._ppBusy=false; this._ppReviewed=false; this._ppMessage="";
       this._revxOpen=false;this._revxPreview=null;this._revxReviewed=false;this._revxBusy=false;this._revxMessage="";
+      this._flowOpen=false;this._flowDrafts=new Map();this._flowMessage="";this._flowBusy=false;
       this._assetCharts=new Map(); this._request=0; this._historyRequest=0; this._loading=false;
       this._history=null; this._lastLoad=0; this._data=null; this._error=null; this._manualError=false;
       this.shadowRoot.addEventListener("click", e=>this._click(e));
       this.shadowRoot.addEventListener("change",e=>this._change(e));
+      this.shadowRoot.addEventListener("input",e=>this._flowInput(e));
     }
     static getStubConfig(){return {type:"custom:my-portfolio-card"};}
     static getConfigElement(){return document.createElement("my-portfolio-card-editor");}
@@ -110,9 +112,9 @@
       const first=p[0],last=p.at(-1),diff=last.v-first.v,pct=first.v>0?diff/first.v*100:null;
       const days={"24H":1,"7D":7,"30D":30,"90D":90,"1Y":365};
       const now=Date.now(),start=days[period]?now-days[period]*86400000:period==="YTD"?new Date(new Date(now).getFullYear(),0,1).getTime():null;
-      const incomplete=start!==null&&first.t>start+3600000;
+      const incomplete=start!==null&&(first.t>start+3600000||last.t<start);
       const signed=v=>(v>0?"+":"")+(v<0?"−":"")+this._money(Math.abs(v),kind);
-      return `<div class="period-change"><b class="${diff>0?"gain":diff<0?"loss":""}">${esc(signed(diff))}${pct===null?"":" ("+esc((pct>0?"+":"")+this._amount(pct,2))+" %)"}</b><small>${esc(asset?this._t.priceChange:this._t.change)} · ${esc(this._date(new Date(first.t).toISOString()))} – ${esc(this._date(new Date(last.t).toISOString()))}${incomplete?" · "+esc(this._t.shortHistory):""}</small></div>`;
+      return `<div class="period-change"><b class="${diff>0?"gain":diff<0?"loss":""}">${esc(signed(diff))}${pct===null?"":" ("+esc((pct>0?"+":"")+this._amount(pct,2))+" %)"}</b><small>${esc(asset?this._t.priceChange:this._t.change)} · ${esc(this._date(new Date(first.t).toISOString()))} – ${esc(this._date(new Date(last.t).toISOString()))}${incomplete?" · "+esc(asset&&kind==="equity"?this._t.tradeCoverage:this._t.shortHistory):""}</small></div>`;
     }
     _date(v){return v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString(this._locale,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"—";}
     async _load() {
@@ -178,12 +180,15 @@
       if(action==="ppcommit"&&this._ppReviewed)this._previewPP(true);
       if(action==="manual")this._manual();
       if(action==="revx")this._revxOpen=!this._revxOpen;
+      if(action==="flows")this._flowOpen=!this._flowOpen;
+      if(action==="flowconfirm")this._confirmFlow(v);
       if(action==="revxpreview")this._reviewRevx(false);
       if(action==="revxcommit")this._reviewRevx(true);
       this._render();
     }
     async _change(e){
       const el=e.target;
+      if(el.dataset.flow){this._flowInput(e);return;}
       if(el.dataset.revx==="review"){this._revxReviewed=el.checked;this._render();return;}
       if(el.dataset.pp==="file"){
         const f=el.files?.[0];this._ppPreview=null;this._ppReviewed=false;this._ppMappings={};this._ppMessage="";
@@ -204,6 +209,36 @@
         else{this._ppPreview=result;this._ppReviewed=false;}
       }catch(e){this._ppMessage=(this._lang==="sv"?"Import stoppad: ":"Import stopped: ")+(e?.body?.error||e?.message||"Invalid request");}
       finally{this._ppBusy=false;this._render();}
+    }
+    _flowInput(e){
+      const el=e.target,key=el.dataset?.flowKey,field=el.dataset?.flow;
+      if(!key||!["amount","reference","reviewed"].includes(field))return;
+      const draft=this._flowDrafts.get(key)||{};
+      draft[field]=field==="reviewed"?el.checked:el.value;
+      this._flowDrafts.set(key,draft);
+      if(field==="reviewed")this._render();
+    }
+    async _confirmFlow(key){
+      const d=this._flowDrafts.get(key)||{};
+      if(this._flowBusy||d.reviewed!==true||!d.amount||!d.reference)return;
+      this._flowBusy=true;this._flowMessage="";this._render();
+      try{
+        await this._hass.callApi("POST","my_portfolio",{action:"confirm_external_flow",data:{key,sek_amount:String(d.amount).replace(",","."),reference:d.reference,reviewed:true}});
+        this._flowDrafts.delete(key);this._flowMessage=this._lang==="sv"?"Kapitalflödet verifierat":"External flow confirmed";await this._load();
+      }catch(e){this._flowMessage=(this._lang==="sv"?"Stoppad: ":"Blocked: ")+(e?.body?.error||e?.message||"Invalid request");}
+      finally{this._flowBusy=false;this._render();}
+    }
+    _flowPanel(){
+      const flows=this._data?.missing_external_flows||[],sv=this._lang==="sv";
+      if(!flows.length&&!this._flowMessage)return "";
+      return `<div class="section"><button class="section-toggle" data-act="flows" aria-expanded="${this._flowOpen}">${sv?"Historisk valuta · kapitalflöden":"Historical FX · external flows"} · ${flows.length}<span>${this._flowOpen?"⌃":"⌄"}</span></button>
+      ${this._flowOpen?`<p class="note">${sv?"Ange faktiskt SEK-belopp från underlag för motsvarande USD-insättning/uttag. Dagens kurs används inte. Bekräftad evidens låses.":"Enter actual SEK amount evidenced for the matching USD deposit/withdrawal. Current FX is not used. Confirmed evidence is immutable."}</p>
+      ${flows.map(f=>{const d=this._flowDrafts.get(f.key)||{};return `<div class="import-panel"><b>${esc(this._date(f.at))} · ${esc(f.amount)} USD · ${esc(f.kind)}</b>
+      <label class="import-label">${sv?"Verifierat SEK-belopp":"Verified SEK amount"}<input type="text" inputmode="decimal" data-flow="amount" data-flow-key="${esc(f.key)}" value="${esc(d.amount||"")}"></label>
+      <label class="import-label">${sv?"Underlag/referens":"Evidence reference"}<input type="text" maxlength="160" data-flow="reference" data-flow-key="${esc(f.key)}" value="${esc(d.reference||"")}"></label>
+      <label class="import-label"><span><input type="checkbox" data-flow="reviewed" data-flow-key="${esc(f.key)}" ${d.reviewed?"checked":""}> ${sv?"Jag bekräftar att beloppet tillhör exakt detta kapitalflöde.":"I confirm that this amount belongs to this exact external flow."}</span></label>
+      <button class="refresh" data-act="flowconfirm" data-value="${esc(f.key)}" ${!d.reviewed||this._flowBusy?"disabled":""}>${sv?"Bekräfta underlag":"Confirm evidence"}</button></div>`;}).join("")}
+      ${this._flowMessage?`<p class="note">${esc(this._flowMessage)}</p>`:""}`:""}</div>`;
     }
     async _reviewRevx(commit){
       if(this._revxBusy||!this._hass||commit&&(!this._revxReviewed||!this._revxPreview))return;
@@ -248,19 +283,23 @@
       const pct=numeric(r.allocation[c])?this._amount(r.allocation[c],1)+"%":"—";
       const plot=this._assetCharts.get(r.instrument_id+":"+c+":"+this._assetPeriod);
       const basis=r.cost_basis?.currencies?.[c];
+      const basisText=basis?.market_fx?"≈ ":"";
+      const historicalRefs=(r.cost_basis?.timeline||[]).filter(e=>e.fx_reference?.observed_at);
+      const histRef=historicalRefs.at(-1)?.fx_reference;
       const chart=plot?.loading?"":graph(plot?.points,this._locale,c,this._assetPeriod==="1Y"?3*3600000:90*60000,r.cost_basis?.timeline||[],t,r.kind);
       return `<div class="holding"><button class="holding-row" data-act="holding" data-value="${esc(r.key||r.symbol)}" aria-expanded="${open}">
         <span class="coin" style="--coin:${PALETTE[index%PALETTE.length]}">${esc(SYM[r.symbol]||r.symbol.slice(0,3))}</span>
         <span class="identity"><b>${esc(r.name)}</b><small>${esc(r.symbol)} · ${esc(this._amount(r.quantity,12))}</small>${r.origin==="pp"?`<small>${esc(r.account||"PP")} · PP</small>`:""}</span>
         ${signal?`<span class="signal ${signal.toLowerCase()}">${signal}</span>`:""}
-        <span class="wideprice"><small>${esc(t.price)}</small><b>${esc(this._money(r.prices[c],r.kind))}</b></span><span class="widescore"><small>${esc(t.score)} / ${esc(t.risk)}</small><b>${esc(numeric(a.market_score)?this._amount(a.market_score,1):"—")} / ${esc(numeric(a.risk_score)?this._amount(a.risk_score,1):"—")}</b></span><span class="rowvalue"><b>${esc(this._money(r.values[c]))}</b><small>${esc(reason||pct)}</small>${numeric(basis?.unrealized)?`<small class="${Number(basis.unrealized)>0?"gain":Number(basis.unrealized)<0?"loss":""}">${esc(this._money(basis.unrealized))} · ${esc(this._amount(basis.unrealized_pct,2))}%</small>`:""}</span><span class="chev">${open?"⌃":"⌄"}</span>
+        <span class="wideprice"><small>${esc(t.price)}</small><b>${esc(this._money(r.prices[c],r.kind))}</b></span><span class="widescore"><small>${esc(t.score)} / ${esc(t.risk)}</small><b>${esc(numeric(a.market_score)?this._amount(a.market_score,1):"—")} / ${esc(numeric(a.risk_score)?this._amount(a.risk_score,1):"—")}</b></span><span class="rowvalue"><b>${esc(this._money(r.values[c]))}</b><small>${esc(reason||pct)}</small>${numeric(basis?.unrealized)?`<small class="${Number(basis.unrealized)>0?"gain":Number(basis.unrealized)<0?"loss":""}">${esc(basisText+this._money(basis.unrealized))} · ${esc(this._amount(basis.unrealized_pct,2))}%</small>`:""}</span><span class="chev">${open?"⌃":"⌄"}</span>
       </button>${open?`<div class="holding-detail"><div class="metrics compact">
         ${this._metric(t.price,this._money(r.prices[c],r.kind))}${this._metric(t.share,pct)}
         ${this._metric(t.quantity,this._amount(r.quantity,18)+" "+r.symbol)}${this._metric(t.quote,(r.quote_source||t.unavailable)+(r.quote_at?" · "+this._date(r.quote_at):"")+(r.quote_session==="closed"?" · "+t.closed:""))}
         ${this._metric(t.score,numeric(a.market_score)?this._amount(a.market_score,1):"—")}${this._metric(t.risk,numeric(a.risk_score)?this._amount(a.risk_score,1):"—")}
-        ${basis&&numeric(basis.average)?this._metric(t.basis,this._money(basis.average,r.kind))+this._metric(t.invested,this._money(basis.invested))+this._metric(t.pnl,this._money(basis.unrealized)):""}
+        ${basis&&numeric(basis.average)?this._metric(t.basis,basisText+this._money(basis.average,r.kind))+this._metric(t.invested,basisText+this._money(basis.invested))+this._metric(t.pnl,basisText+this._money(basis.unrealized)):""}
+        ${basis?.market_fx&&histRef?this._metric(t.fxReference,"USD/SEK "+this._amount(histRef.rate,6)+" · "+this._date(histRef.observed_at)):""}
         ${r.fx?.[c]?this._metric(t.fx,r.fx[c].base+"/"+r.fx[c].target+" "+this._amount(r.fx[c].rate,6)+" · "+this._date(r.fx[c].observed_at)+(r.fx[c].session==="closed"?" · "+t.closed:"")):""}
-        </div>${r.instrument_id?`<div class="section-top"><b>${esc(t.marketHistory)}</b><div class="chips">${this._chips(Object.keys(ASSET_PERIODS),this._assetPeriod,"assetperiod")}</div></div>${this._periodChange(plot?.points,this._assetPeriod,true,r.kind)}${chart||`<div class="empty">${esc(plot?.loading?t.loading:t.marketUnavailable)}</div>`}`:""}</div>`:""}</div>`;
+        </div>${r.instrument_id?`<div class="section-top"><b>${esc(t.marketHistory)}</b><div class="chips">${this._chips(Object.keys(ASSET_PERIODS),this._assetPeriod,"assetperiod")}</div></div>${this._periodChange(plot?.points,this._assetPeriod,true,r.kind)}${numeric(basis?.average)?`<div class="note"><span class="basis-key"></span>${esc(t.basisLatest)}: ${esc(basisText+this._money(basis.average,r.kind))}${basis.market_fx?" · "+esc(t.fxReference):""}</div>`:""}${chart||`<div class="empty">${esc(plot?.loading?t.loading:t.marketUnavailable)}</div>`}`:""}</div>`:""}</div>`;
     }
     _allocation(rows,total){
       const t=this._t,c=this._currency;
@@ -282,8 +321,8 @@
       .chart{margin:5px 0 8px}.chart svg{width:100%;height:130px;overflow:visible}.chart-labels{display:flex;justify-content:space-between;gap:6px;color:var(--muted);font-size:10px}.empty{padding:18px 8px;text-align:center;border-radius:10px;background:#142332;color:var(--muted);font-size:12px}
       .holding{border-bottom:1px solid #293d50}.holding:last-child{border-bottom:0}.holding-row{width:100%;padding:9px 0;text-align:left}.coin{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--coin) 22%,#142333);color:var(--coin);font-weight:800;font-size:15px}.identity{flex:1;min-width:0}.identity b,.rowvalue b{display:block;font-size:13px;overflow-wrap:anywhere}.identity small,.rowvalue small{display:block;line-height:1.35}.rowvalue{text-align:right;max-width:48%;font-variant-numeric:tabular-nums}.chev{color:var(--muted);font-size:15px}.holding-detail{background:#132231;border-radius:10px;padding:8px 10px;margin-bottom:8px}.signal{font-size:10px;font-weight:800;border-radius:5px;padding:4px 6px}.buy{background:#1f7450;color:white}.sell{background:#a63d4d;color:white}.hold{background:#516173;color:white}
       .allocation-bar{height:13px;display:flex;overflow:hidden;border-radius:7px;background:#233446;margin:12px 0}.allocation-bar span{height:100%}.allocation-list{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.allocation-list div{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px}.allocation-list i{height:8px;width:8px;border-radius:50%;flex:none}.allocation-list b{margin-left:auto}.footer{justify-content:space-between;font-size:11px;color:var(--muted);flex-wrap:wrap;margin-top:10px}.refresh{border-radius:8px;background:#26473f;padding:7px 10px;color:#bbf6d8;font-size:12px}.note{font-size:11px;color:var(--muted);line-height:1.4;margin:5px 0 0}.error{color:#ffb19a}.retry{background:#294359;padding:8px 12px;border-radius:8px;margin-top:8px}.small{width:100%;text-align:left;padding:9px 0;color:#aabed0;font-size:12px}.warning{color:#ffd694}
-      .gain{color:#48dfa0!important}.loss{color:#f06674!important}.period-change{display:flex;flex-direction:column;gap:3px;margin:6px 0}.period-change small{color:var(--muted);font-size:11px}.wideprice,.widescore{display:none}.import-panel{padding-top:10px}.import-label{display:grid;gap:4px;margin:9px 0;font-size:12px}.import-label input[type=file],.import-label select{max-width:100%;background:#213449;color:#e9f1fb;padding:8px;border:1px solid #3a526a;border-radius:8px}.event-preview{max-height:260px;overflow:auto}.event-preview div{border-bottom:1px solid #293d50;padding:7px}.event-preview b,.event-preview small{display:block}
-      @container (min-width:700px){ha-card{padding:22px;max-width:1400px;margin:auto}.metrics:not(.compact){grid-template-columns:repeat(4,minmax(0,1fr))}.chart svg{height:220px}.holding-row{gap:16px}.wideprice,.widescore{display:block;text-align:right;flex:0 0 135px}.wideprice b,.widescore b{display:block;font-size:14px}.rowvalue{min-width:145px}.allocation-list{grid-template-columns:repeat(4,minmax(0,1fr))}.holding-detail .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.import-panel{max-width:850px}.chart-labels{font-size:12px}}
+      .basis-key{display:inline-block;width:25px;border-top:2px dashed #a2afbf;margin-right:6px;vertical-align:middle}.import-label input[type=text]{min-width:0;background:#213449;color:#e9f1fb;padding:8px;border:1px solid #3a526a;border-radius:8px}.gain{color:#48dfa0!important}.loss{color:#f06674!important}.period-change{display:flex;flex-direction:column;gap:3px;margin:6px 0}.period-change small{color:var(--muted);font-size:11px}.wideprice,.widescore{display:none}.import-panel{padding-top:10px}.import-label{display:grid;gap:4px;margin:9px 0;font-size:12px}.import-label input[type=file],.import-label select{max-width:100%;background:#213449;color:#e9f1fb;padding:8px;border:1px solid #3a526a;border-radius:8px}.event-preview{max-height:260px;overflow:auto}.event-preview div{border-bottom:1px solid #293d50;padding:7px}.event-preview b,.event-preview small{display:block}
+      @container (min-width:700px){ha-card{padding:22px;max-width:1400px;margin:auto}.metrics:not(.compact){grid-template-columns:repeat(5,minmax(0,1fr))}.chart svg{height:220px}.holding-row{gap:16px}.wideprice,.widescore{display:block;text-align:right;flex:0 0 135px}.wideprice b,.widescore b{display:block;font-size:14px}.rowvalue{min-width:145px}.allocation-list{grid-template-columns:repeat(4,minmax(0,1fr))}.holding-detail .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.import-panel{max-width:850px}.chart-labels{font-size:12px}}
       @media(max-width:400px){ha-card{padding:12px}.chip{padding:4px 6px;font-size:11px}.header img{width:34px;height:34px}.chart svg{height:112px}.rowvalue b{font-size:12px}.signal{font-size:9px;padding:3px 4px}.holding-row{gap:5px}}
       </style>`;
       const header=`<div class="header"><img src="/my_portfolio/brand.png" alt=""><div class="title"><strong>My Portfolio</strong><small>${esc(d?.scope==="combined"?(this._lang==="sv"?"Aktier · Revolut X":"Equities · Revolut X"):t.scope)}</small></div><div class="chips">${this._chips(["SEK","USD"],c,"currency")}</div></div>`;
@@ -296,11 +335,14 @@
       const chart=graph(historyPoints,this._locale,c,45*60000);
       const status=!s.revx_enabled?t.inactive:d.balances_stale?t.stale:t.fresh;
       const value=total.complete?total.value:total.priced_subtotal;
+      const perf=d.performance_summary?.[c]||{};
+      const pmoney=(v,approx)=>numeric(v)?(approx?"≈ ":"")+this._money(v):"—";
+      const coverage=perf.security_count!==undefined?` · ${perf.basis_count}/${perf.security_count} ${this._lang==="sv"?"anskaffningsvärden":"cost bases"} · ${perf.net_flow_count}/${perf.flow_count} ${this._lang==="sv"?"kapitalflöden":"cash flows"}`:"";
       this.shadowRoot.innerHTML=css+`<ha-card>${header}
         <div class="section-top"><span class="value-label">${esc(total.complete?t.total:t.partial)}</span><span class="badge ${d.balances_stale?"warn":""}">${esc(status)}</span></div>
         <div class="hero">${esc(this._money(value))}</div>${this._periodChange(historyPoints,this._period)}<div class="subline">${esc(t.current)}${!total.complete?` · ${total.priced_count}/${total.holding_count}`:""}</div>
         <div class="metrics">${this._metric(t.cash,this._money(total.cash))}${this._metric(t.holdings,String(rows.length))}
-        ${this._metric(t.cap,"—")}${this._metric(t.performance,"—")}</div><div class="note">${esc(t.pending)}</div>
+        ${this._metric(t.cap,pmoney(perf.net_invested,perf.net_market_fx))}${this._metric(t.unrealizedHoldings,pmoney(perf.unrealized_holdings,perf.unrealized_market_fx))}${this._metric(t.totalResult,pmoney(perf.total_result,perf.total_market_fx))}</div><div class="note">${esc((perf.cash_flow_complete? (this._lang==="sv"?"Baserat på importerad aktiedepå och avstämd krypto":"Based on imported equity account and reconciled crypto"):t.pending)+coverage+(perf.market_fx?" · "+t.fxReference:""))}</div>
         <div class="footer"><span>${esc(t.last)}: ${esc(this._date(d.balance_as_of))}</span><button class="refresh" data-act="manual" ${(!s.manual_balance_available||this._manualPending)?"disabled":""}>${esc(t.refresh)}</button></div>
         <div class="note">${esc(t.next)}: ${esc(s.manual_balance_available?t.ready:this._date(s.next_manual_balance_poll))}</div>${this._manualError?`<div class="note error">${esc(t.manualFail)}</div>`:""}
         <div class="section"><div class="section-top"><b>${esc(t.history)}</b><div class="chips">${this._chips(PERIODS,this._period,"period")}</div></div>
@@ -310,7 +352,7 @@
         ${small.length?`<button class="small" data-act="small" aria-expanded="${this._showSmall}">${this._showSmall?"⌃":"⌄"} ${esc(t.small)} (${small.length})</button>${this._showSmall?small.map(r=>this._row(r,rows.indexOf(r))).join(""):""}`:""}</div>
         <div class="section"><button class="section-toggle" data-act="allocation" aria-expanded="${this._showAllocation}">${esc(t.allocation)}<span>${this._showAllocation?"⌃":"⌄"}</span></button>${this._showAllocation?this._allocation(rows,total):""}</div>
         <div class="section"><button class="section-toggle" data-act="transactions" aria-expanded="${this._showTransactions}">${esc(t.transactions)} · ${esc(d.inbox.unique_transactions??0)}<span>${this._showTransactions?"⌃":"⌄"}</span></button>
-        ${this._showTransactions?`<div class="metrics compact">${this._metric(t.observed,d.inbox.unique_transactions??0)}${this._metric(t.booked,d.journal_event_count??0)}${this._metric(t.revisions,d.inbox.references_with_revisions??0)}${this._metric(this._lang==="sv"?"Bokförda Revolut X-köp":"Booked Revolut X purchases",d.inbox.booked_revx_purchases??0)}</div><p class="note">${esc(t.notBooked)}</p>`:""}</div>${this._revxPanel()}${this._importPanel()}</ha-card>`;
+        ${this._showTransactions?`<div class="metrics compact">${this._metric(t.observed,d.inbox.unique_transactions??0)}${this._metric(t.booked,d.journal_event_count??0)}${this._metric(t.revisions,d.inbox.references_with_revisions??0)}${this._metric(this._lang==="sv"?"Bokförda Revolut X-köp":"Booked Revolut X purchases",d.inbox.booked_revx_purchases??0)}</div><p class="note">${esc(t.notBooked)}</p>`:""}</div>${this._flowPanel()}${this._revxPanel()}${this._importPanel()}</ha-card>`;
     }
   }
   class MyPortfolioCardEditor extends HTMLElement {

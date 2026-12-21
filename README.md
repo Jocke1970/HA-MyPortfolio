@@ -2,7 +2,14 @@
 
 Independent Home Assistant portfolio manager, companion to MarketInsights. Actual transactions only; no simulated executions, trading or broker order interface.
 
-**Development status:** 2026.12.0b7 reviewed initial crypto import and cost-basis graphs on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+**Development status:** 2026.12.0b8 historical FX evidence and scoped results on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+
+## b8
+- Read existing MarketInsights USD/SEK observations in SQLite read-only mode. Select only prior observations and receipts within the 60-minute causal window; persist immutable reference evidence separately from transaction history. No additional provider calls or fabricated FX.
+- Independent SEK/USD moving-average basis and scoped net capital, unrealized holdings result and total value-minus-net-capital result with completeness and market-FX reference labels. Not TWR/XIRR or tax results.
+- Explicit local confirmation of actual SEK amount for date-only PP USD deposits/withdrawals; no guessed clock time/rate and no ledger rewrite. Missing evidence remains missing.
+- Label latest acquisition reference, localized transaction marker, distinguish trading time from verified full-period coverage.
+- [b8 acceptance guide](docs/b8-acceptance.md).
 
 ## b7
 - Period value / price change from first and last observed points, actual coverage dates, dynamic price precision. Portfolio value change is not cash-flow-adjusted return.
