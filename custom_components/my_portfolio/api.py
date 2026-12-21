@@ -97,7 +97,7 @@ class PortfolioView(HomeAssistantView):
                 journal = await hass.async_add_executor_job(ledger.snapshot)
                 scope = "combined" if any(a["id"].startswith("pp:") or a["id"]=="revstock:book" for a in journal["accounts"]) else "revolut_x"
                 data = await hass.async_add_executor_job(runtime.valuations.history,
-                    request.query.get("period","7D"), request.query.get("currency","SEK"), datetime.now(timezone.utc), scope)
+                    request.query.get("period","7D"), request.query.get("currency","SEK"), datetime.now(timezone.utc), scope, request.query.get("group","all"))
             elif view == "revolut_x_preview":
                 data = runtime.revx.preview_snapshot()
                 data["reconciliation"] = await hass.async_add_executor_job(

@@ -97,6 +97,17 @@ class CombinedTest(unittest.TestCase):
             self.assertTrue(v.record(data))
             self.assertEqual(v.history("ALL","SEK",NOW,"revolut_x")["points"],[])
             self.assertEqual(len(v.history("ALL","SEK",NOW,"combined")["points"]),1)
+            self.assertEqual(v.history("ALL","SEK",NOW,"combined","equity")["points"][0]["v"],"150")
+            self.assertEqual(v.history("ALL","SEK",NOW,"combined","crypto")["points"][0]["v"],"100")
+            import sqlite3, json
+            with sqlite3.connect(v.path) as db:
+                at,raw=db.execute("SELECT at,payload FROM observations").fetchone()
+                payload=json.loads(raw); payload.pop("parts")
+                db.execute("UPDATE observations SET payload=?",(json.dumps(payload),))
+            self.assertEqual(len(v.history("ALL","SEK",NOW,"combined")["points"]),1)
+            self.assertEqual(v.history("ALL","SEK",NOW,"combined","equity")["points"],[])
+            with self.assertRaises(ValueError):
+                v.history("ALL","SEK",NOW,"combined","unknown")
 
     def test_closed_equity_current_fx_and_separate_timestamps(self):
         journal={"accounts":[{"id":"pp:a","name":"Demo"}],"assets":[

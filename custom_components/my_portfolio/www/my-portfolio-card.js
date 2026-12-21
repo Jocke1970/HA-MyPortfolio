@@ -1,7 +1,7 @@
-/* HA-MyPortfolio Premium b10. No third-party scripts or client-side credentials. */
+/* HA-MyPortfolio Premium b11. No third-party scripts or client-side credentials. */
 (() => {
   "use strict";
-  const VERSION = "2026.12.0b10";
+  const VERSION = "2026.12.0b11";
   const PERIODS = ["24H","7D","30D","90D","YTD","1Y","ALL"];
   const ASSET_PERIODS = {"24H":24,"7D":168,"30D":720,"1Y":8760};
   const I18N = {
@@ -74,7 +74,7 @@
   }
   class MyPortfolioCard extends HTMLElement {
     constructor() {
-      super(); this.attachShadow({mode:"open"}); this._period="7D"; this._assetPeriod="7D";
+      super(); this.attachShadow({mode:"open"}); this._period="7D"; this._historyGroup="all"; this._assetPeriod="7D";
       this._currency="SEK"; this._expanded=null; this._showSmall=false; this._showAllocation=true; this._showTransactions=false;
       this._filter="all"; this._ppOpen=false; this._ppXml=null; this._ppTimezone="Europe/Stockholm"; this._ppMappings={}; this._ppPreview=null; this._ppBusy=false; this._ppReviewed=false; this._ppMessage="";
       this._revxOpen=false;this._revxPreview=null;this._revxReviewed=false;this._revxBusy=false;this._revxMessage="";
@@ -137,9 +137,9 @@
     }
     async _loadHistory(){
       if(!this._hass||!this.isConnected)return;
-      const n=++this._historyRequest, p=this._period,c=this._currency;
+      const n=++this._historyRequest, p=this._period,c=this._currency,g=this._historyGroup;
       try{
-        const d=await this._hass.callApi("GET",`my_portfolio?view=valuation_history&period=${p}&currency=${c}`);
+        const d=await this._hass.callApi("GET",`my_portfolio?view=valuation_history&period=${p}&currency=${c}&group=${g}`);
         if(n===this._historyRequest&&this.isConnected){this._history=d;this._render();}
       }catch(e){if(n===this._historyRequest){this._history=null;this._render();}}
     }
@@ -169,6 +169,7 @@
       const b=e.target.closest?.("[data-act]");if(!b||b.disabled)return;
       const action=b.dataset.act, v=b.dataset.value;
       if(action==="currency"&&["SEK","USD"].includes(v)){this._currency=v;this._history=null;this._loadHistory();this._loadAsset();}
+      if(action==="historygroup"&&["all","equity","crypto"].includes(v)){this._historyGroup=v;this._history=null;this._loadHistory();}
       if(action==="period"&&PERIODS.includes(v)){this._period=v;this._history=null;this._loadHistory();}
       if(action==="assetperiod"&&ASSET_PERIODS[v]){this._assetPeriod=v;this._loadAsset();}
       if(action==="holding"){this._expanded=this._expanded===v?null:v;this._loadAsset();}
@@ -469,7 +470,7 @@
       const visible=rows.filter(r=>this._filter==="all"||r.kind===this._filter);
       const small=visible.filter(r=>numeric(r.allocation[c])&&Number(r.allocation[c])<2),main=visible.filter(r=>!small.includes(r));
       const history=this._history;
-      const historyPoints=history&&(!history.scope||history.scope===d.scope)&&(!history.currency||history.currency===c)&&(!history.period||history.period===this._period)?history.points:[];
+      const historyPoints=history&&(!history.scope||history.scope===d.scope)&&(!history.currency||history.currency===c)&&(!history.period||history.period===this._period)&&((history.group||"all")===this._historyGroup)?history.points:[];
       const chart=graph(historyPoints,this._locale,c,45*60000);
       const status=!s.revx_enabled?t.inactive:d.balances_stale?t.stale:t.fresh;
       const value=total.complete?total.value:total.priced_subtotal;
@@ -478,13 +479,13 @@
       const coverage=perf.security_count!==undefined?` · ${perf.basis_count}/${perf.security_count} ${this._lang==="sv"?"anskaffningsvärden":"cost bases"} · ${perf.net_flow_count}/${perf.flow_count} ${this._lang==="sv"?"kapitalflöden":"cash flows"}`:"";
       this.shadowRoot.innerHTML=css+`<ha-card>${header}
         <div class="section-top"><span class="value-label">${esc(total.complete?t.total:t.partial)}</span><span class="badge ${d.balances_stale?"warn":""}">${esc(status)}</span></div>
-        <div class="hero">${esc(this._money(value))}</div>${this._periodChange(historyPoints,this._period)}<div class="subline">${esc(t.current)}${!total.complete?` · ${total.priced_count}/${total.holding_count}`:""}</div>
+        <div class="hero">${esc(this._money(value))}</div>${this._historyGroup==="all"?this._periodChange(historyPoints,this._period):""}<div class="subline">${esc(t.current)}${!total.complete?` · ${total.priced_count}/${total.holding_count}`:""}</div>
         <div class="metrics">${this._metric(t.cash,this._money(total.cash))}${this._metric(t.holdings,String(rows.length))}
         ${this._metric(t.cap,pmoney(perf.net_invested,perf.net_market_fx))}${this._metric(t.unrealizedHoldings,pmoney(perf.unrealized_holdings,perf.unrealized_market_fx),perf.unrealized_holdings)}${this._metric(t.totalResult,pmoney(perf.total_result,perf.total_market_fx)+(numeric(perf.total_result_pct)?" ("+(Number(perf.total_result_pct)>0?"+":"")+this._amount(perf.total_result_pct,2)+" %)":""),perf.total_result)}</div><div class="note">${esc((perf.cash_flow_complete? (this._lang==="sv"?"Baserat på importerad aktiedepå och avstämd krypto":"Based on imported equity account and reconciled crypto"):t.pending)+coverage+(perf.market_fx?" · "+t.fxReference:"")+(numeric(perf.total_result_pct)?(this._lang==="sv"?" · Resultat/nettoinsatt, ej TWR":" · Result/net invested, not TWR"):""))}</div>
         <div class="footer"><span>${esc(t.last)}: ${esc(this._date(d.balance_as_of))}</span><button class="refresh" data-act="manual" ${(!s.manual_balance_available||this._manualPending)?"disabled":""}>${esc(t.refresh)}</button></div>
         <div class="note">${esc(t.next)}: ${esc(s.manual_balance_available?t.ready:this._date(s.next_manual_balance_poll))}</div>${this._manualError?`<div class="note error">${esc(t.manualFail)}</div>`:""}
         <div class="section"><div class="section-top"><b>${esc(t.history)}</b><div class="chips">${this._chips(PERIODS,this._period,"period")}</div></div>
-        ${chart||`<div class="empty">${esc(t.waiting)}</div>`}<p class="note">${esc(t.historyNote)}</p></div>
+        <div class="chips">${["all","equity","crypto"].map(k=>`<button class="chip ${this._historyGroup===k?"active":""}" data-act="historygroup" data-value="${k}" aria-pressed="${this._historyGroup===k}">${esc((this._lang==="sv"?{all:"Allt",equity:"Aktier inkl. kontanter",crypto:"Krypto"}:{all:"All",equity:"Equity incl. cash",crypto:"Crypto"})[k])}</button>`).join("")}</div>${this._historyGroup!=="all"?this._periodChange(historyPoints,this._period):""}${chart||`<div class="empty">${esc(t.waiting)}</div>`}<p class="note">${esc(t.historyNote)} ${this._historyGroup==="crypto"?(this._lang==="sv"?"Revolut X inklusive eventuella kontanter.":"Revolut X including any cash."):""}</p></div>
         <div class="section"><div class="section-top"><b>${esc(t.holdings)} · ${visible.length}</b><div class="chips">${["all","equity","crypto","cash"].map(k=>`<button class="chip ${this._filter===k?"active":""}" data-act="filter" data-value="${k}">${esc((this._lang==="sv"?{all:"Alla",equity:"Aktier",crypto:"Krypto",cash:"Kontanter"}:{all:"All",equity:"Equity",crypto:"Crypto",cash:"Cash"})[k])}</button>`).join("")}</div></div>
         ${visible.length?main.map(r=>this._row(r,rows.indexOf(r))).join(""):`<div class="empty">${esc(d.balances_available?t.noHoldings:t.noBalance)}</div>`}
         ${small.length?`<button class="small" data-act="small" aria-expanded="${this._showSmall}">${this._showSmall?"⌃":"⌄"} ${esc(t.small)} (${small.length})</button>${this._showSmall?small.map(r=>this._row(r,rows.indexOf(r))).join(""):""}`:""}</div>

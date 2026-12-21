@@ -234,19 +234,33 @@ class Valuations:
         at=time_at(data["valuation_as_of"])
         bucket=int(at.timestamp())//900
         payload={"scope":data["scope"],"totals":{c:t["value"] for c,t in data["totals"].items()}, "balance_as_of":data["balance_as_of"]}
+        with localcontext() as ctx:
+            ctx.prec=70
+            parts={}
+            for group,origins in (("equity",("pp","revstock")),("crypto",("revx",))):
+                rows=[r for r in data["holdings"] if r.get("origin") in origins]
+                parts[group]={c:decimal_string(sum((number(r["values"][c]) for r in rows),Decimal(0)))
+                    if rows and all(number(r["values"].get(c)) is not None for r in rows) else None for c in CURRENCIES}
+            payload["parts"]=parts
         with closing(self.connect()) as db,db:
             return db.execute("INSERT OR IGNORE INTO observations VALUES (?,?,?)",(bucket,at.isoformat(),json.dumps(payload))).rowcount==1
 
-    def history(self,period,currency,now,scope="revolut_x"):
-        if period not in PERIODS or currency not in CURRENCIES:
+    def history(self,period,currency,now,scope="revolut_x",group="all"):
+        if period not in PERIODS or currency not in CURRENCIES or group not in ("all","equity","crypto"):
             raise ValueError("Invalid period or currency")
         start=(now-timedelta(days=PERIODS[period]) if PERIODS[period] else
                now.replace(month=1,day=1,hour=0,minute=0,second=0,microsecond=0) if period=="YTD" else None)
         with closing(self.connect()) as db:
             rows=list(db.execute("SELECT at,payload FROM observations WHERE bucket>=? ORDER BY bucket",
                     (int(start.timestamp())//900 if start else 0,)))
-        points=[{"t":at,"v":p["totals"][currency],"balance_as_of":p["balance_as_of"]} for at,raw in rows
-                if (p:=json.loads(raw))["totals"][currency] is not None and p.get("scope","revolut_x")==scope and (start is None or time_at(at)>=start)]
+        points=[]
+        for at,raw in rows:
+            p=json.loads(raw)
+            if p.get("scope","revolut_x")!=scope or (start is not None and time_at(at)<start):
+                continue
+            value=p["totals"].get(currency) if group=="all" else p.get("parts",{}).get(group,{}).get(currency)
+            if value is not None:
+                points.append({"t":at,"v":value,"balance_as_of":p["balance_as_of"]})
         count=len(points)
         if count>800:
             last=points[-1]
@@ -254,4 +268,4 @@ class Valuations:
             if points[-1]!=last:
                 points.append(last)
         return {"points":points,"observations":count,"currency":currency,"period":period,
-                "scope":scope,"basis":"observed_using_last_known_balances","performance_available":False}
+                "scope":scope,"group":group,"basis":"observed_using_last_known_balances","performance_available":False}

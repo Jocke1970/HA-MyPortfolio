@@ -16,6 +16,11 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
 (async()=>{
  await card._load();
  assert.match(card.shadowRoot.innerHTML,/100,00/);
+ assert.match(card.shadowRoot.innerHTML,/Aktier inkl. kontanter/);
+ card._click({target:{closest:()=>({dataset:{act:"historygroup",value:"equity"}})}});
+ assert.equal(card._historyGroup,"equity");
+ assert(calls.some(x=>x[1].includes("group=equity")));
+ card._historyGroup="all";
  assert.match(card.shadowRoot.innerHTML,/&lt;script&gt;unsafe&lt;\/script&gt;/);
  assert.doesNotMatch(card.shadowRoot.innerHTML,/<script>unsafe/);
  assert.match(card.shadowRoot.innerHTML,/BUY/);

@@ -2,7 +2,11 @@
 
 Independent Home Assistant portfolio manager, companion to MarketInsights. Actual transactions only; no simulated executions, trading or broker order interface.
 
-**Development status:** 2026.12.0b10 transaction filters, reference FX review and import UX on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+**Development status:** 2026.12.0b11 separate observed equity and Revolut X valuation histories on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+
+## b11
+- Portfolio history can show all holdings, the equity accounts including cash, or Revolut X including cash. New snapshots include separate observed totals per currency; existing all-portfolio history is preserved without backfilling.
+- Missing quotes suppress the affected group's point. These are value changes, not cash-flow-adjusted returns. The section history starts after upgrade.
 
 ## b10
 - Show signed result colors and simple total result / net invested percentage, only when complete and net capital is positive. This is not TWR or XIRR.
