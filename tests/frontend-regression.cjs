@@ -86,6 +86,37 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(card.shadowRoot.innerHTML,/stroke="#48dfa0"/);
  assert.match(card.shadowRoot.innerHTML,/Genomsnittligt anskaffningspris/);
  assert.match(card.shadowRoot.innerHTML,/Orealiserat/);
+ // One price segment can cross both thresholds in either direction.
+ const chartKey=row.instrument_id+":USD:7D";
+ const previousPlot=card._assetCharts.get(chartKey);
+ const chartPoints=(a,b)=>[{t:"2026-01-01T00:00:00Z",v:a},{t:"2026-01-01T00:15:00Z",v:b}];
+ const basisClick=value=>card._click({target:{closest:()=>({dataset:{act:"basis",key:"BTC",value}})}});
+ const html=()=>card._row(row,0);
+ const strokes=()=>Array.from(html().matchAll(/stroke="(#[0-9a-f]{6})" stroke-width="2"/g),x=>x[1]);
+ const before=row.cost_basis;
+ const setRefs=(incl,excl,at="2025-12-31T23:59:00Z")=>{
+   row.cost_basis={currencies:{USD:{average:incl,average_ex_fees:excl}},
+     timeline:[{at,kind:"buy",average:{USD:incl},average_ex_fees:{USD:excl}}]};
+ };
+ setRefs(104,102);
+ card._assetCharts.set(chartKey,{points:chartPoints(100,106)});
+ assert.deepEqual(strokes(),["#f06674","#ffad42","#48dfa0"]);
+ assert.match(html(),/data-basis="incl"/);assert.match(html(),/data-basis="excl"/);
+ card._assetCharts.set(chartKey,{points:chartPoints(106,100)});
+ assert.deepEqual(strokes(),["#48dfa0","#ffad42","#f06674"]);
+ setRefs(104,102,"2026-01-01T00:05:00Z");
+ assert.equal(strokes()[0],"#a2afbf");
+ setRefs(180,102);
+ const axis=()=>html().match(/class="chart-axis"[^>]*>(.*?)<\/div>/)[1];
+ const fullAxis=axis();
+ basisClick("incl");
+ assert.doesNotMatch(html(),/data-basis="incl"/);assert.match(html(),/data-basis="excl"/);
+ assert.notEqual(axis(),fullAxis);
+ basisClick("excl");assert.doesNotMatch(html(),/data-basis=/);
+ assert.deepEqual(strokes(),["#ffad42","#f06674"]);
+ basisClick("incl");basisClick("excl");
+ setRefs(103,103);assert.deepEqual(strokes(),["#48dfa0","#f06674"]);
+ row.cost_basis=before;card._assetCharts.set(chartKey,previousPlot);
  card._currency="SEK";
  assert.match(card._money(1486.925932,"equity"),/1[\s\u00a0]486,93/);
  card._currency="USD";

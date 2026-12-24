@@ -48,6 +48,8 @@ class ReviewedImportTest(unittest.TestCase):
         self.assertEqual(len(d["holdings"]),1)
         b=d["holdings"][0]["cost_basis"]
         self.assertEqual(Decimal(b["currencies"]["SEK"]["invested"]),Decimal("100"))
+        self.assertEqual(Decimal(b["currencies"]["SEK"]["average_ex_fees"]),1000)
+        self.assertIsNone(b["currencies"]["USD"]["average_ex_fees"])
         self.assertEqual(Decimal(b["currencies"]["SEK"]["unrealized"]),Decimal("8"))
         self.assertIsNone(b["currencies"]["USD"]["average"])
         self.assertEqual(len(b["timeline"]),1)
@@ -88,6 +90,20 @@ class ReviewedImportTest(unittest.TestCase):
 
 
 class CostBasisTest(unittest.TestCase):
+    def test_unknown_fee_and_reentry(self):
+        def event(day,kind,qty,paid,source):
+            return {"at":(NOW+timedelta(days=day)).isoformat(),"source":source,"scope":"a","external_id":str(day),"kind":kind,
+                    "postings":[{"account":"a","asset":"s","amount":qty,"role":"principal"},
+                                {"account":"a","asset":"cash:USD","amount":paid,"role":"principal"}]}
+        j={"assets":[{"id":"s","kind":"equity"},{"id":"cash:USD","kind":"cash"}],
+           "events":[event(-4,"buy","1","-10","revolut_trading_csv"),
+                     event(-3,"sell","-1","15","revolut_trading_csv"),
+                     event(-1,"buy","2","-30","nordnet_csv")]}
+        series=positions(j,NOW)[("a","s")]["series"]
+        self.assertEqual([x["average_ex_fees"]["USD"] for x in series],[None,None,"15"])
+        self.assertEqual([x["average"]["USD"] for x in series],["10",None,"15"])
+
+
     def test_stock_fees_and_moving_average_sales(self):
         def event(day,kind,qty,paid,fee):
             return {"at":(NOW+timedelta(days=day)).isoformat(),"kind":kind,"postings":[
@@ -102,6 +118,8 @@ class CostBasisTest(unittest.TestCase):
         self.assertEqual(Decimal(b["currencies"]["SEK"]["invested"]),Decimal("255"))
         self.assertEqual(Decimal(b["currencies"]["USD"]["unrealized"]),Decimal("4.5"))
         self.assertEqual(len(b["timeline"]),3)
+        self.assertEqual(Decimal(b["currencies"]["USD"]["average_ex_fees"]),Decimal("7.5"))
+        self.assertEqual([Decimal(x["average_ex_fees"]["SEK"]) for x in b["timeline"]],[50,75,75])
         self.assertIsNone(row_basis(result,Decimal(2),{}))
         j["events"][-1]["kind"]="transfer"
         self.assertEqual(positions(j,NOW),{})

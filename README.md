@@ -2,7 +2,12 @@
 
 Independent Home Assistant portfolio manager, companion to MarketInsights. Actual transactions only; no simulated executions, trading or broker order interface.
 
-**Development status:** 2026.12.0b14 fallback pricing on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+**Development status:** 2026.12.0b15 acquisition price references on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+
+## b15 development
+- Each holding chart has two independently toggled moving-average prices. White dashes include acquisition fees. Blue dots exclude them. Tap either legend entry to rescale the chart. Visibility is per holding while the card remains mounted.
+- Green means above the recorded cost including purchase fees. Amber means the market price covers the purchase price but falls short of covering fees. Red means below the purchase price. Gray marks the time before ownership, missing cost data and exact break-even. Prospective selling fees are excluded.
+- When the fee is withheld in crypto, the blue line uses the gross quantity before withholding. Cash fees are removed from the blue line. Both retain recorded taxes. Sales reduce each remaining cost proportionally. When a trade statement provides no fee breakdown, only the inclusive reference is available and colors use that reference.
 
 ## b14
 - Expand a non-cash holding and open Fallback prices (Reservkurser). The ordinary MarketInsights quote has priority. Choose an optional HA sensor with the same symbol and a SEK or USD unit. It must report a positive price within two hours using observed_at or, if absent, last_updated. The latter is a HA update time, not proof of a trade. No new provider requests.
