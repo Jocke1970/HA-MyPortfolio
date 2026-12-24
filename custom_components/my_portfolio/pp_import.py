@@ -196,6 +196,8 @@ def preview(ledger,xml,timezone_name,mappings=None,commit_token=None):
     snapshot=ledger.snapshot(include_events=True)
     require(not any(a["id"]=="revstock:book" for a in snapshot["accounts"]), "Direct Revolut stock account exists; PP import disabled to prevent duplicates")
     require(not any(e["source"]=="revolut_trading_csv" for e in snapshot["events"]), "Direct Revolut CSV history exists; continue with CSV")
+    from .nordnet_csv import check_overlap
+    check_overlap(p["events"], [e for e in snapshot["events"] if e["source"]=="nordnet_csv"])
     token=digest(p)
     if commit_token is not None:
         require(commit_token==token,"PP preview changed; preview again")

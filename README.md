@@ -2,7 +2,12 @@
 
 Independent Home Assistant portfolio manager, companion to MarketInsights. Actual transactions only; no simulated executions, trading or broker order interface.
 
-**Development status:** 2026.12.0b12 chart axes and US reference trading sessions on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+**Development status:** 2026.12.0b13 reviewed Nordnet import on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+
+## b13
+- In Imports → Revolut / Nordnet, select one complete Swedish Nordnet transactions and notes export (tab-separated UTF-16 BOM or UTF-8, max 500 rows). One SEK account starting at zero, deposits, withdrawals and SEK-settled SEK/USD equity buys or sells only. Holdings exports, cancellations, unrecognized rows and mismatched running balances are rejected.
+- Review each cash movement, fee, holding and closing balance. Optional USD MarketInsights mappings must be selected before booking and remain fixed. Without a mapping the holding is unpriced. The ledger records SEK principal and fees. Price and rounded FX are preview checks only. Dates use Stockholm midnight as a date marker, not actual execution times.
+- Re-export complete history for each import. The local journal uses hashed account and transaction references. Never import the same account through PP as well. Matching same-day SEK movements across PP and Nordnet block import for review. No automatic booking or broker access.
 
 ## b12
 - Portfolio and asset charts include labeled value axes and localized fee-inclusive cost references.

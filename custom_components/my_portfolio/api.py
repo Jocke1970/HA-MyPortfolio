@@ -14,6 +14,7 @@ from .pp_import import preview as pp_preview
 from .revx_import import preview as revx_import_preview
 from .historical_fx import mi_path
 from .revolut_csv import preview as csv_preview
+from .nordnet_csv import preview as nordnet_preview
 
 
 def transaction_page(journal,offset,filter_kind):
@@ -95,7 +96,7 @@ class PortfolioView(HomeAssistantView):
                             "performance_coverage":{c:{k:v for k,v in p.items() if k in ("basis_count","security_count","net_flow_count","flow_count","cash_flow_complete","scope_complete","market_fx")} for c,p in data["performance_summary"].items()}}
             elif view == "valuation_history":
                 journal = await hass.async_add_executor_job(ledger.snapshot)
-                scope = "combined" if any(a["id"].startswith("pp:") or a["id"]=="revstock:book" for a in journal["accounts"]) else "revolut_x"
+                scope = "combined" if any(a["id"].startswith(("pp:","nordnet:")) or a["id"]=="revstock:book" for a in journal["accounts"]) else "revolut_x"
                 data = await hass.async_add_executor_job(runtime.valuations.history,
                     request.query.get("period","7D"), request.query.get("currency","SEK"), datetime.now(timezone.utc), scope, request.query.get("group","all"))
             elif view == "revolut_x_preview":
@@ -161,8 +162,8 @@ class PortfolioView(HomeAssistantView):
                 return self._response(result)
             if request.content_length > 524288:
                 raise InvalidJournal("Expected bounded JSON request")
-            if body["action"] in ("revolut_csv_preview","revolut_csv_commit"):
-                d=body["data"]; commit=body["action"]=="revolut_csv_commit"
+            if body["action"] in ("revolut_csv_preview","revolut_csv_commit","nordnet_csv_preview","nordnet_csv_commit"):
+                d=body["data"]; commit=body["action"].endswith("_commit")
                 expected={"files","timezone","mappings"} | ({"preview_token","reviewed"} if commit else set())
                 if not isinstance(d,dict) or set(d)!=expected or (commit and (d["reviewed"] is not True or not isinstance(d["preview_token"],str))):
                     raise InvalidJournal("Explicit CSV review required")
@@ -172,6 +173,9 @@ class PortfolioView(HomeAssistantView):
                     if isinstance(mid,str) and mid.startswith("equity:") and isinstance(ticker,str) and a.get("unit_of_measurement")=="USD":
                         available.setdefault(ticker,set()).add(mid)
                 journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
+                if body["action"].startswith("nordnet_csv_"):
+                    result=await hass.async_add_executor_job(nordnet_preview,ledger,d["files"],d["mappings"],available,journal,d.get("preview_token"),d.get("reviewed",False))
+                    return self._response(result)
                 result=await hass.async_add_executor_job(csv_preview,ledger,d["files"],d["timezone"],d["mappings"],available,journal,d.get("preview_token"),d.get("reviewed",False),runtime.historical_fx)
                 return self._response(result)
             if body["action"] == "confirm_historical_reference":

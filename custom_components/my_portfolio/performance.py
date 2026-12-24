@@ -7,7 +7,7 @@ CURRENCIES=("SEK","USD")
 
 
 def summary(journal,balances,status,inbox,rows,totals,evidence,now):
-    accounts={a["id"] for a in journal.get("accounts",[]) if a["id"].startswith("pp:") or a["id"] in ("revx:book","revstock:book")}
+    accounts={a["id"] for a in journal.get("accounts",[]) if a["id"].startswith(("pp:","nordnet:")) or a["id"] in ("revx:book","revstock:book")}
     assets={a["id"]:a for a in journal.get("assets",[])}
     events=[e for e in journal.get("events",[]) if any(p["account"] in accounts for p in e["postings"])]
     # Only current tracked accounts are counted, never Championship/manual unrelated accounts.

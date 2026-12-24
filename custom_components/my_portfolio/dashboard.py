@@ -169,7 +169,7 @@ def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=
                          "quote_status":q["status"],"quote_at":q.get("observed_at"),"quote_source":q.get("source"),
                          "prices":prices,"values":values,"fx":fx,"cost_basis":row_basis(basis.get(("revx:book","revx:"+symbol)),units,values) if not status.get("balance_stale",True) else None,"analysis":score(states,instrument,now) if instrument else {}})
         journal = journal or {}
-        pp_accounts = {a["id"]:a["name"] for a in journal.get("accounts",[]) if a["id"].startswith("pp:") or a["id"]=="revstock:book"}
+        pp_accounts = {a["id"]:a["name"] for a in journal.get("accounts",[]) if a["id"].startswith(("pp:","nordnet:")) or a["id"]=="revstock:book"}
         catalog = {a["id"]:a for a in journal.get("assets",[])}
         for b in journal.get("balances",[]):
             if b["account"] not in pp_accounts or b["asset"] not in catalog:
@@ -185,7 +185,7 @@ def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=
                 p, fx[target] = holding_price(states,q,kind,symbol,target,now)
                 prices[target]=decimal_string(p)
                 values[target]=decimal_string(p*units) if p is not None else None
-            rows.append({"key":b["account"]+":"+b["asset"],"account":pp_accounts[b["account"]],"origin":"pp" if b["account"].startswith("pp:") else "revstock",
+            rows.append({"key":b["account"]+":"+b["asset"],"account":pp_accounts[b["account"]],"origin":"pp" if b["account"].startswith("pp:") else ("nordnet" if b["account"].startswith("nordnet:") else "revstock"),
                          "symbol":symbol,"name":a["name"],"kind":kind,"instrument_id":instrument,
                          "quantity":str(units),"available":str(units) if kind=="cash" else None,"reserved":None,
                          "quote_status":q["status"],"quote_at":q.get("observed_at"),"quote_session":q.get("session"),
@@ -237,7 +237,7 @@ class Valuations:
         with localcontext() as ctx:
             ctx.prec=70
             parts={}
-            for group,origins in (("equity",("pp","revstock")),("crypto",("revx",))):
+            for group,origins in (("equity",("pp","revstock","nordnet")),("crypto",("revx",))):
                 rows=[r for r in data["holdings"] if r.get("origin") in origins]
                 parts[group]={c:decimal_string(sum((number(r["values"][c]) for r in rows),Decimal(0)))
                     if rows and all(number(r["values"].get(c)) is not None for r in rows) else None for c in CURRENCIES}

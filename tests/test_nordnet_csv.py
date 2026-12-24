@@ -1,0 +1,74 @@
+"""Synthetic Swedish export. No brokerage data or network access."""
+from datetime import datetime, timezone
+from decimal import Decimal
+from tempfile import TemporaryDirectory
+import unittest
+
+from custom_components.my_portfolio.cost_basis import positions
+from custom_components.my_portfolio.dashboard import build_dashboard
+from custom_components.my_portfolio.ledger import Ledger, InvalidJournal
+from custom_components.my_portfolio.nordnet_csv import HEADER, check_overlap, preview
+
+ISIN = "US0000000001"
+MID = "equity:XNAS:DEMO"
+DEPOSIT = "1|2025-01-02|2025-01-02|2025-01-02|111111|REALTIDSINSÄTTNING||||||||250|SEK||||||250||Test|||||||"
+BUY = "2|2025-01-03|2025-01-03|2025-01-06|111111|KÖPT|Demo|US0000000001|2|10|0|3|SEK|-203,01|SEK|20,30|USD|||2|46,99|10|||||3|SEK||"
+SELL = "3|2025-01-06|2025-01-06|2025-01-08|111111|SÅLT|Demo|US0000000001|1|11|0|3|SEK|107|SEK|10|USD|||1|153,99|10|||||3|SEK||"
+
+
+def export(*rows):
+    return "\t".join(HEADER)+"\r\n"+"\r\n".join(rows).replace("|","\t")
+
+
+class NordnetTest(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.book = Ledger(tmp.name)
+
+    def review(self, text=export(BUY,DEPOSIT), token=None, reviewed=False, mappings=None):
+        return preview(self.book,[text],mappings or {},{"DEMO":{MID}},self.book.snapshot(True),token,reviewed)
+
+    def test_roundtrip(self):
+        p = self.review()
+        self.assertEqual(self.book.snapshot()["accounts"],[])
+        self.assertEqual(p["new_count"],2)
+        self.review(token=p["preview_token"],reviewed=True)
+        j = self.book.snapshot(True)
+        self.assertNotIn("111111",str(j))
+        now = datetime.now(timezone.utc)
+        self.assertEqual(next(iter(positions(j,now).values()))["costs"]["SEK"],Decimal("203.01"))
+        dashboard = build_dashboard([],{},[],now,{},2,j)
+        self.assertEqual(dashboard["scope"],"combined")
+        self.assertEqual({r["symbol"]:r["quantity"] for r in dashboard["holdings"]},{"SEK":"46.99",ISIN:"2"})
+        replay = self.review()
+        self.assertEqual(replay["matched_count"],2)
+        self.assertEqual(self.review(token=replay["preview_token"],reviewed=True)["new_count"],0)
+        self.assertRaises(InvalidJournal,self.review,export(DEPOSIT))
+        extended = export(SELL,BUY,DEPOSIT)
+        p = self.review(extended)
+        self.assertEqual(p["new_count"],1)
+        self.review(extended,p["preview_token"],True)
+        self.assertEqual(self.book.snapshot()["event_count"],3)
+        self.assertRaises(InvalidJournal,check_overlap,j["events"],j["events"])
+
+    def test_invalid(self):
+        for bad in [BUY.replace("46,99","46,98"), BUY.replace("KÖPT","OKÄND"),
+                    BUY.replace("111111","222222"), BUY.replace("|||2|46","|||1|46"),
+                    BUY.replace("10|||||","12|||||"), BUY.replace("|3|SEK||","|2|SEK||"),
+                    BUY.replace("10|||||","10||2025-02-01|||")]:
+            with self.subTest(row=bad):
+                self.assertRaises(InvalidJournal,self.review,export(bad,DEPOSIT))
+        for bad in [export(BUY),export(BUY,BUY,DEPOSIT),"Namn\tValuta"]:
+            self.assertRaises(InvalidJournal,self.review,bad)
+        self.assertEqual(self.book.snapshot()["event_count"],0)
+
+    def test_mapping_and_review(self):
+        p = self.review(mappings={ISIN:MID})
+        token = p["preview_token"]
+        self.assertRaises(InvalidJournal,self.review,token=token,reviewed=True)
+        self.assertRaises(InvalidJournal,self.review,token=token,mappings={ISIN:MID})
+        self.assertRaises(InvalidJournal,self.review,mappings={ISIN:"equity:unknown"})
+        self.review(token=token,reviewed=True,mappings={ISIN:MID})
+        self.assertEqual(self.review()["rows"][1]["market_id"],MID)
+        self.assertRaises(InvalidJournal,self.review,token=token,reviewed=True)

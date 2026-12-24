@@ -5,7 +5,7 @@ class Element {
   attachShadow(){this.shadowRoot={innerHTML:"",addEventListener(){}};}
 }
 class Clock extends Date { static now(){return Date.parse("2026-01-02T00:00:00Z");} }
-const context={HTMLElement:Element,customElements:{get:k=>registry.get(k),define:(k,v)=>registry.set(k,v)},window:{},setInterval:()=>1,clearInterval(){},Intl,TextEncoder,Date:Clock,Map,console};
+const context={HTMLElement:Element,customElements:{get:k=>registry.get(k),define:(k,v)=>registry.set(k,v)},window:{},setInterval:()=>1,clearInterval(){},Intl,TextEncoder,TextDecoder,Date:Clock,Map,console};
 vm.runInNewContext(fs.readFileSync("custom_components/my_portfolio/www/my-portfolio-card.js","utf8"),context);
 const Card=registry.get("my-portfolio-card");
 const card=new Card();card.setConfig({language:"sv"});
@@ -70,6 +70,16 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(card.shadowRoot.innerHTML,/Historisk marknads-FX/);
  assert.match(card.shadowRoot.innerHTML,/data-act="flowconfirm"[^>]+disabled/);
  await card._confirmFlow("fake");assert(!calls.some(x=>x[2]?.action==="confirm_external_flow"));
+ const nn=new Card();nn.setConfig({language:"sv"});nn._csvOpen=true;nn._render=()=>{};
+ const bytes=Buffer.from("\ufeffId\tBokföringsdag\tAffärsdag","utf16le");
+ await nn._change({target:{dataset:{csv:"files"},files:[{name:"demo.csv",size:bytes.length,arrayBuffer:async()=>bytes}]}});
+ assert(nn._isNordnet());
+ nn._hass={callApi:async(method,path,body)=>{
+   assert.equal(body.action,"nordnet_csv_preview");
+   return {nordnet:true,choices:{},rows:[{kind:"buy",ticker:"<unsafe>",date:"2025-01-03",amount:"-203.01",fee:"3",balance:"46.99"}],flow_matches:[]};
+ }};
+ await nn._reviewCsv(false);
+ assert.match(nn._csvPanel(),/46.99 SEK/);assert.doesNotMatch(nn._csvPanel(),/<unsafe>/);
  card._csvOpen=true;
  await card._change({target:{dataset:{csv:"files"},files:[{name:"one.csv",size:5,text:async()=>"first"}]}});
  await card._change({target:{dataset:{csv:"files"},files:[{name:"two.csv",size:6,text:async()=>"second"},{name:"copy.csv",size:5,text:async()=>"first"}]}});
