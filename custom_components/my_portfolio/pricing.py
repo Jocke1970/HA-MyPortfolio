@@ -105,7 +105,7 @@ async def enrich(hass, store, data, states, now):
     rules = await hass.async_add_executor_job(settings,store)
     missing = {r["instrument_id"] for r in data["holdings"] if r["instrument_id"]
                and r["kind"]!="cash" and None in r["values"].values()}
-    last = await hass.async_add_executor_job(recent,mi_path(hass),missing,now)
+    last = await hass.async_add_executor_job(recent,mi_path(hass),missing,now) if missing else {}
     with localcontext() as ctx:
         ctx.prec = 70
         for row in data["holdings"]:
