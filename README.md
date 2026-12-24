@@ -2,7 +2,14 @@
 
 Independent Home Assistant portfolio manager, companion to MarketInsights. Actual transactions only; no simulated executions, trading or broker order interface.
 
-**Development status:** 2026.12.0b13 reviewed Nordnet import on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+**Development status:** 2026.12.0b14 fallback pricing on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+
+## b14
+- Expand a non-cash holding and open Fallback prices (Reservkurser). The ordinary MarketInsights quote has priority. Choose an optional HA sensor with the same symbol and a SEK or USD unit. It must report a positive price within two hours using observed_at or, if absent, last_updated. The latter is a HA update time, not proof of a trade. No new provider requests.
+- Next use the last valid MarketInsights provider observation within seven days, then an optional positive manual unit price within seven days of entry. Changing sensor settings does not refresh the original manual price timestamp. Clear the fields to remove overrides. Settings live locally per holding in valuations.sqlite3 and never rewrite ledger transactions.
+- Fallbacks always count as estimates. Expand the coverage warning for affected holdings and timestamps. Missing FX is never assumed. Estimated result requires full estimated coverage, current balances and reconciled net funding. Ordinary API totals retain their verified-only semantics.
+- Every 15 minutes the local history can store separate complete, estimated and partial values per group and currency. No historical reconstruction. Choose the series in the history section. Partial totals exclude unpriced positions and must not be interpreted as returns.
+- Planned b15: simplify onboarding new stocks and crypto during import. Detect existing identities, suggest exact matches and request confirmation for ambiguous or missing matches.
 
 ## b13
 - In Imports → Revolut / Nordnet, select one complete Swedish Nordnet transactions and notes export (tab-separated UTF-16 BOM or UTF-8, max 500 rows). One SEK account starting at zero, deposits, withdrawals and SEK-settled SEK/USD equity buys or sells only. Holdings exports, cancellations, unrecognized rows and mismatched running balances are rejected.

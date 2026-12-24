@@ -222,6 +222,7 @@ class Valuations:
     def __init__(self,directory):
         self.path=Path(directory)/"valuations.sqlite3"
         with closing(self.connect()) as db,db:
+            db.execute("CREATE TABLE IF NOT EXISTS price_rules (id TEXT PRIMARY KEY,payload TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS observations (bucket INTEGER PRIMARY KEY, at TEXT NOT NULL, payload TEXT NOT NULL)")
         self.path.chmod(0o600)
 
@@ -229,7 +230,7 @@ class Valuations:
         return sqlite3.connect(self.path,timeout=10)
 
     def record(self,data):
-        if not data["balances_available"] or data["balances_stale"] or not any(t["complete"] for t in data["totals"].values()):
+        if not data["balances_available"] or data["balances_stale"] or not any(t["complete"] or t.get("priced_subtotal") is not None or t.get("indicative_subtotal") is not None for t in data["totals"].values()):
             return False
         at=time_at(data["valuation_as_of"])
         bucket=int(at.timestamp())//900
@@ -242,6 +243,23 @@ class Valuations:
                 parts[group]={c:decimal_string(sum((number(r["values"][c]) for r in rows),Decimal(0)))
                     if rows and all(number(r["values"].get(c)) is not None for r in rows) else None for c in CURRENCIES}
             payload["parts"]=parts
+            # Keep native verified series intact. Other series are isolated by quality and group.
+            extra = {}
+            for group,origins in (("all",None),("equity",("pp","revstock","nordnet")),("crypto",("revx",))):
+                rows=[r for r in data["holdings"] if origins is None or r.get("origin") in origins]
+                for c in CURRENCIES:
+                    values=[r["values"].get(c) for r in rows]
+                    if None not in values:
+                        continue
+                    fallback=[r.get("fallback",{}).get(c) for r in rows]
+                    amounts=[v if v is not None else (f or {}).get("value") for v,f in zip(values,fallback)]
+                    if all(v is None for v in amounts):
+                        continue
+                    quality="partial" if None in amounts else "estimated"
+                    extra[group+":"+c]={"quality":quality,"value":decimal_string(sum(Decimal(v) for v in amounts if v is not None)),
+                        "missing":[r.get("key") for r,v in zip(rows,amounts) if v is None],
+                        "sources":[[r.get("key"),f["kind"],f["source"],f["at"]] for r,f in zip(rows,fallback) if f]}
+            payload["extra"]=extra
         with closing(self.connect()) as db,db:
             return db.execute("INSERT OR IGNORE INTO observations VALUES (?,?,?)",(bucket,at.isoformat(),json.dumps(payload))).rowcount==1
 
@@ -254,11 +272,15 @@ class Valuations:
             rows=list(db.execute("SELECT at,payload FROM observations WHERE bucket>=? ORDER BY bucket",
                     (int(start.timestamp())//900 if start else 0,)))
         points=[]
+        series={"partial":[],"estimated":[]}
         for at,raw in rows:
             p=json.loads(raw)
             if p.get("scope","revolut_x")!=scope or (start is not None and time_at(at)<start):
                 continue
             value=p["totals"].get(currency) if group=="all" else p.get("parts",{}).get(group,{}).get(currency)
+            extra=p.get("extra",{}).get(group+":"+currency)
+            if extra:
+                series[extra["quality"]].append({"t":at,"v":extra["value"],"missing":extra["missing"],"sources":extra["sources"]})
             if value is not None:
                 points.append({"t":at,"v":value,"balance_as_of":p["balance_as_of"]})
         count=len(points)
@@ -267,5 +289,8 @@ class Valuations:
             points=points[::((count+798)//799)]
             if points[-1]!=last:
                 points.append(last)
-        return {"points":points,"observations":count,"currency":currency,"period":period,
+        for name, items in series.items():
+            if len(items)>800:
+                series[name]=items[:-1:((len(items)+798)//799)]+items[-1:]
+        return {"points":points,"series":series,"observations":count,"currency":currency,"period":period,
                 "scope":scope,"group":group,"basis":"observed_using_last_known_balances","performance_available":False}

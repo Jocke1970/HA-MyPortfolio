@@ -1,7 +1,7 @@
-/* HA-MyPortfolio Premium b13. No third-party scripts or client-side credentials. */
+/* HA-MyPortfolio Premium b14. No third-party scripts or client-side credentials. */
 (() => {
   "use strict";
-  const VERSION = "2026.12.0b13";
+  const VERSION = "2026.12.0b14";
   // Reference sessions copied from HA-MarketInsights, exchange_calendars 4.13.4, 2026–2027.
   const US_SESSIONS = [[29456070,29456460],[29460390,29460780],[29461830,29462220],[29463270,29463660],[29464710,29465100],[29466150,29466540],[29470470,29470860],[29471910,29472300],[29473350,29473740],[29474790,29475180],[29476230,29476620],[29481990,29482380],[29483430,29483820],[29484870,29485260],[29486310,29486700],[29490630,29491020],[29492070,29492460],[29493510,29493900],[29494950,29495340],[29496390,29496780],[29500710,29501100],[29502150,29502540],[29503590,29503980],[29505030,29505420],[29506470,29506860],[29510790,29511180],[29512230,29512620],[29513670,29514060],[29515110,29515500],[29516550,29516940],[29522310,29522700],[29523750,29524140],[29525190,29525580],[29526630,29527020],[29530950,29531340],[29532390,29532780],[29533830,29534220],[29535270,29535660],[29536710,29537100],[29541030,29541420],[29542470,29542860],[29543910,29544300],[29545350,29545740],[29546790,29547180],[29551050,29551440],[29552490,29552880],[29553930,29554320],[29555370,29555760],[29556810,29557200],[29561130,29561520],[29562570,29562960],[29564010,29564400],[29565450,29565840],[29566890,29567280],[29571210,29571600],[29572650,29573040],[29574090,29574480],[29575530,29575920],[29576970,29577360],[29581290,29581680],[29582730,29583120],[29584170,29584560],[29585610,29586000],[29591370,29591760],[29592810,29593200],[29594250,29594640],[29595690,29596080],[29597130,29597520],[29601450,29601840],[29602890,29603280],[29604330,29604720],[29605770,29606160],[29607210,29607600],[29611530,29611920],[29612970,29613360],[29614410,29614800],[29615850,29616240],[29617290,29617680],[29621610,29622000],[29623050,29623440],[29624490,29624880],[29625930,29626320],[29627370,29627760],[29631690,29632080],[29633130,29633520],[29634570,29634960],[29636010,29636400],[29637450,29637840],[29641770,29642160],[29643210,29643600],[29644650,29645040],[29646090,29646480],[29647530,29647920],[29651850,29652240],[29653290,29653680],[29654730,29655120],[29656170,29656560],[29657610,29658000],[29663370,29663760],[29664810,29665200],[29666250,29666640],[29667690,29668080],[29672010,29672400],[29673450,29673840],[29674890,29675280],[29676330,29676720],[29677770,29678160],[29682090,29682480],[29683530,29683920],[29684970,29685360],[29686410,29686800],[29687850,29688240],[29692170,29692560],[29693610,29694000],[29695050,29695440],[29696490,29696880],[29702250,29702640],[29703690,29704080],[29705130,29705520],[29706570,29706960],[29708010,29708400],[29712330,29712720],[29713770,29714160],[29715210,29715600],[29716650,29717040],[29722410,29722800],[29723850,29724240],[29725290,29725680],[29726730,29727120],[29728170,29728560],[29732490,29732880],[29733930,29734320],[29735370,29735760],[29736810,29737200],[29738250,29738640],[29742570,29742960],[29744010,29744400],[29745450,29745840],[29746890,29747280],[29748330,29748720],[29752650,29753040],[29754090,29754480],[29755530,29755920],[29756970,29757360],[29758410,29758800],[29762730,29763120],[29764170,29764560],[29765610,29766000],[29767050,29767440],[29768490,29768880],[29772810,29773200],[29774250,29774640],[29775690,29776080],[29777130,29777520],[29778570,29778960],[29782890,29783280],[29784330,29784720],[29785770,29786160],[29787210,29787600],[29788650,29789040],[29792970,29793360],[29794410,29794800],[29795850,29796240],[29797290,29797680],[29798730,29799120],[29803050,29803440],[29804490,29804880],[29805930,29806320],[29807370,29807760],[29808810,29809200],[29814570,29814960],[29816010,29816400],[29817450,29817840],[29818890,29819280],[29823210,29823600],[29824650,29825040],[29826090,29826480],[29827530,29827920],[29828970,29829360],[29833290,29833680],[29834730,29835120],[29836170,29836560],[29837610,29838000],[29839050,29839440],[29843370,29843760],[29844810,29845200],[29846250,29846640],[29847690,29848080],[29849130,29849520],[29853450,29853840],[29854890,29855280],[29856330,29856720],[29857770,29858160],[29859210,29859600],[29863530,29863920],[29864970,29865360],[29866410,29866800],[29867850,29868240],[29869290,29869680],[29873610,29874000],[29875050,29875440],[29876490,29876880],[29877930,29878320],[29879370,29879760],[29883690,29884080],[29885130,29885520],[29886570,29886960],[29888010,29888400],[29889450,29889840],[29893830,29894220],[29895270,29895660],[29896710,29897100],[29898150,29898540],[29899590,29899980],[29903910,29904300],[29905350,29905740],[29906790,29907180],[29908230,29908620],[29909670,29910060],[29913990,29914380],[29915430,29915820],[29916870,29917260],[29918310,29918700],[29919750,29920140],[29924070,29924460],[29925510,29925900],[29926950,29927340],[29929830,29930040],[29934150,29934540],[29935590,29935980],[29937030,29937420],[29938470,29938860],[29939910,29940300],[29944230,29944620],[29945670,29946060],[29947110,29947500],[29948550,29948940],[29949990,29950380],[29954310,29954700],[29955750,29956140],[29957190,29957580],[29958630,29959020],[29960070,29960460],[29964390,29964780],[29965830,29966220],[29967270,29967660],[29968710,29968920],[29974470,29974860],[29975910,29976300],[29977350,29977740],[29978790,29979180],[29984550,29984940],[29985990,29986380],[29987430,29987820],[29988870,29989260],[29990310,29990700],[29994630,29995020],[29996070,29996460],[29997510,29997900],[29998950,29999340],[30000390,30000780],[30006150,30006540],[30007590,30007980],[30009030,30009420],[30010470,30010860],[30014790,30015180],[30016230,30016620],[30017670,30018060],[30019110,30019500],[30020550,30020940],[30024870,30025260],[30026310,30026700],[30027750,30028140],[30029190,30029580],[30030630,30031020],[30034950,30035340],[30036390,30036780],[30037830,30038220],[30039270,30039660],[30040710,30041100],[30046470,30046860],[30047910,30048300],[30049350,30049740],[30050790,30051180],[30055110,30055500],[30056550,30056940],[30057990,30058380],[30059430,30059820],[30060870,30061260],[30065190,30065580],[30066630,30067020],[30068070,30068460],[30069510,30069900],[30070950,30071340],[30075270,30075660],[30076710,30077100],[30078150,30078540],[30079590,30079980],[30081030,30081420],[30085290,30085680],[30086730,30087120],[30088170,30088560],[30089610,30090000],[30091050,30091440],[30095370,30095760],[30096810,30097200],[30098250,30098640],[30099690,30100080],[30105450,30105840],[30106890,30107280],[30108330,30108720],[30109770,30110160],[30111210,30111600],[30115530,30115920],[30116970,30117360],[30118410,30118800],[30119850,30120240],[30121290,30121680],[30125610,30126000],[30127050,30127440],[30128490,30128880],[30129930,30130320],[30131370,30131760],[30135690,30136080],[30137130,30137520],[30138570,30138960],[30140010,30140400],[30141450,30141840],[30145770,30146160],[30147210,30147600],[30148650,30149040],[30150090,30150480],[30151530,30151920],[30155850,30156240],[30157290,30157680],[30158730,30159120],[30160170,30160560],[30161610,30162000],[30165930,30166320],[30167370,30167760],[30168810,30169200],[30170250,30170640],[30171690,30172080],[30176010,30176400],[30177450,30177840],[30178890,30179280],[30180330,30180720],[30181770,30182160],[30186090,30186480],[30187530,30187920],[30188970,30189360],[30190410,30190800],[30191850,30192240],[30197610,30198000],[30199050,30199440],[30200490,30200880],[30201930,30202320],[30206250,30206640],[30207690,30208080],[30209130,30209520],[30210570,30210960],[30212010,30212400],[30216330,30216720],[30217770,30218160],[30219210,30219600],[30220650,30221040],[30226410,30226800],[30227850,30228240],[30229290,30229680],[30230730,30231120],[30232170,30232560],[30236490,30236880],[30237930,30238320],[30239370,30239760],[30240810,30241200],[30242250,30242640],[30248010,30248400],[30249450,30249840],[30250890,30251280],[30252330,30252720],[30256650,30257040],[30258090,30258480],[30259530,30259920],[30260970,30261360],[30262410,30262800],[30266730,30267120],[30268170,30268560],[30269610,30270000],[30271050,30271440],[30272490,30272880],[30276810,30277200],[30278250,30278640],[30279690,30280080],[30281130,30281520],[30282570,30282960],[30286890,30287280],[30288330,30288720],[30289770,30290160],[30291210,30291600],[30292650,30293040],[30296970,30297360],[30298410,30298800],[30299850,30300240],[30301290,30301680],[30302730,30303120],[30307050,30307440],[30308490,30308880],[30309930,30310320],[30311370,30311760],[30312810,30313200],[30317130,30317520],[30318570,30318960],[30320010,30320400],[30321450,30321840],[30322890,30323280],[30327210,30327600],[30328650,30329040],[30330090,30330480],[30331530,30331920],[30332970,30333360],[30338730,30339120],[30340170,30340560],[30341610,30342000],[30343050,30343440],[30347370,30347760],[30348810,30349200],[30350250,30350640],[30351690,30352080],[30353130,30353520],[30357450,30357840],[30358890,30359280],[30360330,30360720],[30361770,30362160],[30363210,30363600],[30367530,30367920],[30368970,30369360],[30370410,30370800],[30371850,30372240],[30373290,30373680],[30377610,30378000],[30379050,30379440],[30380490,30380880],[30381930,30382320],[30383370,30383760],[30387690,30388080],[30389130,30389520],[30390570,30390960],[30392010,30392400],[30393450,30393840],[30397770,30398160],[30399210,30399600],[30400650,30401040],[30402090,30402480],[30403530,30403920],[30407850,30408240],[30409290,30409680],[30410730,30411120],[30412170,30412560],[30413610,30414000],[30417930,30418320],[30419370,30419760],[30420810,30421200],[30422250,30422640],[30423690,30424080],[30428070,30428460],[30429510,30429900],[30430950,30431340],[30432390,30432780],[30433830,30434220],[30438150,30438540],[30439590,30439980],[30441030,30441420],[30442470,30442860],[30443910,30444300],[30448230,30448620],[30449670,30450060],[30451110,30451500],[30453990,30454200],[30458310,30458700],[30459750,30460140],[30461190,30461580],[30462630,30463020],[30464070,30464460],[30468390,30468780],[30469830,30470220],[30471270,30471660],[30472710,30473100],[30474150,30474540],[30478470,30478860],[30479910,30480300],[30481350,30481740],[30482790,30483180],[30484230,30484620],[30488550,30488940],[30489990,30490380],[30491430,30491820],[30492870,30493260],[30498630,30499020],[30500070,30500460],[30501510,30501900],[30502950,30503340],[30504390,30504780]];
   const PERIODS = ["24H","7D","30D","90D","YTD","1Y","ALL"];
@@ -17,7 +17,7 @@
   const POS="#48dfa0",NEG="#f06674",NEUTRAL="#a2afbf";
   function validPoints(points) {
     return (Array.isArray(points)?points:[]).filter(x=>numeric(x.v)&&Number.isFinite(Date.parse(x.t)))
-      .map(x=>({t:Date.parse(x.t),v:Number(x.v)})).sort((a,b)=>a.t-b.t);
+      .map(x=>({t:Date.parse(x.t),v:Number(x.v),missing:JSON.stringify(x.missing||[])})).sort((a,b)=>a.t-b.t);
   }
   function precision(value,kind){
     if(kind==="equity")return 2;
@@ -66,7 +66,7 @@
     let paths="";
     for(let i=1;i<p.length;i++){
       const a=p[i-1],b=p[i];
-      if(b.t<=a.t||b.t-a.t>maxGap)continue;
+      if(b.missing!==a.missing||b.t<=a.t||b.t-a.t>maxGap)continue;
       if(timeline===null){paths+=line(a,b,periodColor);continue;}
       // Geometric line splits only, never added observed points or inferred trades.
       const cuts=[a.t,...steps.filter(e=>e.t>a.t&&e.t<b.t).map(e=>e.t),b.t];
@@ -110,11 +110,12 @@
       this._flowOpen=false;this._flowDrafts=new Map();this._flowMessage="";this._flowBusy=false;
       this._importsOpen=false;this._referenceOpen=false;this._referenceDrafts=new Map();this._referenceBusy=false;this._referenceMessage="";this._csvReading=false;this._csvOpen=false;this._csvFiles=[];this._csvNames=[];this._csvPreview=null;this._csvReviewed=false;this._csvBusy=false;this._csvMessage="";this._csvTimezone="Europe/Stockholm";this._nordnetMappings={};
       this._txPage=null;this._txBusy=false;this._txOffset=0;this._txFilter="all";this._txRequest=0;
+      this._priceDraft=new Map();this._priceMessage="";this._historyQuality="auto";
       this._assetCharts=new Map(); this._request=0; this._historyRequest=0; this._loading=false;
       this._history=null; this._lastLoad=0; this._data=null; this._error=null; this._manualError=false;
       this.shadowRoot.addEventListener("click", e=>this._click(e));
       this.shadowRoot.addEventListener("change",e=>this._change(e));
-      this.shadowRoot.addEventListener("input",e=>{this._flowInput(e);this._referenceInput(e);});
+      this.shadowRoot.addEventListener("input",e=>{if(e.target.dataset.price)return this._priceInput(e.target);this._flowInput(e);this._referenceInput(e);});
     }
     static getStubConfig(){return {type:"custom:my-portfolio-card"};}
     static getConfigElement(){return document.createElement("my-portfolio-card-editor");}
@@ -128,8 +129,8 @@
       if(!was && this.isConnected) this._load();
     }
     connectedCallback() {
-      if(!this._timer) this._timer=setInterval(()=>{if(this._hass && !this._loading) this._load();},60000);
-      if(this._hass && !this._loading) this._load(); else this._render();
+      if(!this._timer) this._timer=setInterval(()=>{if(this._hass && !this._loading && !this.shadowRoot.activeElement?.dataset?.price) this._load();},60000);
+      if(this._hass && !this._loading && !this.shadowRoot.activeElement?.dataset?.price) this._load(); else this._render();
     }
     disconnectedCallback() {clearInterval(this._timer); this._timer=null; this._request++; this._historyRequest++; this._loading=false;}
     get _lang(){return (this._config?.language||this._hass?.language||"en").startsWith("sv")?"sv":"en";}
@@ -202,6 +203,13 @@
       if(action==="period"&&PERIODS.includes(v)){this._period=v;this._history=null;this._loadHistory();}
       if(action==="assetperiod"&&ASSET_PERIODS[v]){this._assetPeriod=v;this._loadAsset();}
       if(action==="holding"){this._expanded=this._expanded===v?null:v;this._loadAsset();}
+      if(action==="coverage")this._showCoverage=!this._showCoverage;
+      if(action==="quality")this._historyQuality=v;
+      if(action==="priceedit"){
+        const rule=this._data.holdings.find(r=>r.key===v)?.rule||{};
+        if(!this._priceDraft.has(v))this._priceDraft.set(v,{sensor:rule.sensor||"",price:rule.manual?.price||"",currency:rule.manual?.currency||this._currency});
+        this._priceEdit=this._priceEdit===v?null:v;this._priceMessage="";}
+      if(action==="pricesave")this._savePrice(v);
       if(action==="small")this._showSmall=!this._showSmall;
       if(action==="allocation")this._showAllocation=!this._showAllocation;
       if(action==="transactions"){this._showTransactions=!this._showTransactions;if(this._showTransactions)this._loadTx(0);}
@@ -230,6 +238,7 @@
     }
     async _change(e){
       const el=e.target;
+      if(el.dataset.price)return this._priceInput(el);
       if(el.dataset.flow){this._flowInput(e);return;}
       if(el.dataset.reference){this._referenceInput(e);return;}
       if(el.dataset.nordnet && !this._csvBusy){
@@ -476,13 +485,65 @@
     }
     _chips(list,selected,action){return list.map(x=>`<button class="chip ${x===selected?"active":""}" data-act="${action}" data-value="${esc(x)}" aria-pressed="${x===selected}">${esc(x)}</button>`).join("");}
     _metric(label,value,sign=null){return `<div class="metric"><span>${esc(label)}</span><b class="${numeric(sign)?(Number(sign)>0?"gain":Number(sign)<0?"loss":""):""}">${esc(value)}</b></div>`;}
+    _quality(r){
+      const f=r.fallback?.[this._currency], sv=this._lang==="sv";
+      return f?(sv?{last:"Senast känd",sensor:"HA-sensor",manual:"Manuell"}:{last:"Last known",sensor:"HA sensor",manual:"Manual"})[f.kind]:this._t.unpriced;
+    }
+    _coverage(rows,total){
+      const sv=this._lang==="sv", c=this._currency;
+      const issues=rows.filter(r=>!numeric(r.values[c]));
+      if(!issues.length)return "";
+      const count=kind=>issues.filter(r=>r.fallback?.[c]?.kind===kind).length;
+      const text=sv?["Ordinarie","HA","Inaktuella","Manuella","Saknas"]:["Primary","HA","Stale","Manual","Missing"];
+      const counts=[total.priced_count,count("sensor"),count("last"),count("manual"),issues.filter(r=>!r.fallback?.[c]).length];
+      return `<button class="chip warn" data-act="coverage" aria-expanded="${!!this._showCoverage}">${esc(counts.map((n,i)=>n?text[i]+" "+n:"").filter(Boolean).join(" · "))} ${this._showCoverage?"⌃":"⌄"}</button>
+        ${this._showCoverage?issues.map(r=>{
+          const f=r.fallback?.[c];
+          return `<div class="note"><b>${esc(r.symbol)} · ${esc(r.account)}</b> · ${esc(this._quality(r))}
+          ${f?esc(" · "+f.source+" · "+this._date(f.at)+" · ≈ "+this._money(f.value)):esc(" · "+(r.quote_status==="observed"||r.kind==="cash"?this._t.missingFx:r.quote_status))}</div>`;
+        }).join(""):""}`;
+    }
+    _pricePanel(r){
+      if(r.kind==="cash"||!r.key)return "";
+      const sv=this._lang==="sv", f=r.fallback?.[this._currency], rule=r.rule||{};
+      const draft=this._priceDraft.get(r.key)||{sensor:rule.sensor||"",price:rule.manual?.price||"",currency:rule.manual?.currency||this._currency};
+      const attr=k=>`data-price="${k}" data-key="${esc(r.key)}"`;
+      return `<div class="section">
+       ${f?`<p class="note">≈ ${esc(this._quality(r))} · ${esc(f.source)} · ${esc(this._date(f.at))} · ${esc(f.price)} ${esc(f.currency)}${f.fx?esc(" · FX "+f.fx.rate+" · "+this._date(f.fx.observed_at)):""}</p>`:""}
+       <button class="chip" data-act="priceedit" data-value="${esc(r.key)}" aria-expanded="${this._priceEdit===r.key}">${sv?"Reservkurser":"Fallback prices"} ${this._priceEdit===r.key?"⌃":"⌄"}</button>
+       ${this._priceEdit===r.key?`<div class="note">${sv?"MarketInsights → HA-sensor (högst 2 h) → senast kända kurs (7 dygn) → manuell kurs (7 dygn). Ange pris per enhet. Töm fälten och spara för att ta bort egna val.":"MarketInsights → HA sensor (2 h) → last known (7 days) → manual (7 days). Enter a unit price. Clear fields and save to remove settings."}</div>
+       <div class="price-fields">
+       <label>HA · ${esc(r.symbol)}<input ${attr("sensor")} value="${esc(draft.sensor)}" placeholder="sensor.…"></label>
+       <label>${sv?"Manuell kurs":"Manual price"}<input inputmode="decimal" ${attr("price")} value="${esc(draft.price)}"></label>
+       <label>${sv?"Valuta":"Currency"}<select ${attr("currency")}>${["SEK","USD"].map(c=>`<option ${c===draft.currency?"selected":""}>${c}</option>`).join("")}</select></label>
+       <button class="refresh" data-act="pricesave" data-value="${esc(r.key)}" ${this._priceBusy?"disabled":""}>${sv?"Spara":"Save"}</button></div>
+       <div class="note">${rule.sensor&&!r.sensor_valid?(sv?"Sensorn saknar giltig kurs. ":"No valid sensor quote. "):""}${rule.manual?esc((sv?"Manuell kurs sparad ":"Manual price saved ")+this._date(rule.manual.at)):""} ${r.manual_expired?(sv?"Utgången. Rensa och spara innan du anger samma kurs igen.":"Expired. Clear and save before re-entering the same price."):""} ${esc(this._priceMessage)}</div>`:""}</div>`;
+    }
+    _priceInput(el){
+      const r=this._data?.holdings.find(x=>x.key===el.dataset.key);
+      if(!r)return;
+      const draft=this._priceDraft.get(r.key)||{sensor:r.rule?.sensor||"",price:r.rule?.manual?.price||"",currency:r.rule?.manual?.currency||this._currency};
+      draft[el.dataset.price]=el.value;this._priceDraft.set(r.key,draft);
+    }
+    async _savePrice(key){
+      const draft=this._priceDraft.get(key);
+      if(!draft||this._priceBusy)return;
+      this._priceBusy=true;this._priceMessage="";this._render();
+      try{
+        await this._hass.callApi("POST","my_portfolio",{action:"set_price_rule",data:{key,sensor:draft.sensor.trim(),price:draft.price.trim().replace(",","."),currency:draft.currency}});
+        this._priceDraft.delete(key);this._priceEdit=null;this._priceMessage=this._lang==="sv"?"Sparat":"Saved";await this._load();
+      }catch(e){this._priceMessage=this._lang==="sv"?"Kontrollera sensor, symbol, valuta, tidsstämpel och positiv kurs.":this._errorText(e);}
+      finally{this._priceBusy=false;this._render();}
+    }
     _row(r,index){
       const t=this._t,c=this._currency,open=this._expanded===(r.key||r.symbol);
-      const reason={missing:t.unpriced,unmapped:t.unmapped,ambiguous:t.ambiguous,stale:t.staleQuote}[r.quote_status]||(!numeric(r.prices[c])?t.missingFx:"");
+      const fallback=r.fallback?.[c], prefix=fallback?"≈ ":"";
+      const reason=fallback?this._quality(r):{missing:t.unpriced,unmapped:t.unmapped,ambiguous:t.ambiguous,stale:t.staleQuote}[r.quote_status]||(!numeric(r.prices[c])?t.missingFx:"");
       const a=r.analysis||{}, signal=["BUY","HOLD","SELL"].includes(a.signal)?a.signal:"";
       const pct=numeric(r.allocation[c])?this._amount(r.allocation[c],1)+"%":"—";
       const plot=this._assetCharts.get(r.instrument_id+":"+c+":"+this._assetPeriod);
-      const basis=r.cost_basis?.currencies?.[c];
+      const original=r.cost_basis?.currencies?.[c];
+      const basis=fallback&&original?{...original,unrealized:fallback.unrealized,unrealized_pct:Number(original.invested)>0&&numeric(fallback.unrealized)?100*Number(fallback.unrealized)/Number(original.invested):null}:original;
       const basisText=basis?.market_fx?"≈ ":"";
       const historicalRefs=(r.cost_basis?.timeline||[]).filter(e=>e.fx_reference?.observed_at);
       const histRef=historicalRefs.at(-1)?.fx_reference;
@@ -491,15 +552,15 @@
         <span class="coin" style="--coin:${PALETTE[index%PALETTE.length]}">${esc(SYM[r.symbol]||r.symbol.slice(0,3))}</span>
         <span class="identity"><b>${esc(r.name)}</b><small>${esc(r.symbol)} · ${esc(this._amount(r.quantity,12))}</small>${(r.origin==="pp"||r.origin==="revstock"||r.origin==="nordnet")?`<small>${esc(r.account||"Revolut")} · ${r.origin==="pp"?"PP":"CSV"}</small>`:""}</span>
         ${signal?`<span class="signal ${signal.toLowerCase()}">${signal}</span>`:""}
-        <span class="wideprice"><small>${esc(t.price)}</small><b>${esc(this._money(r.prices[c],r.kind))}</b></span><span class="widescore"><small>${esc(t.score)} / ${esc(t.risk)}</small><b>${esc(numeric(a.market_score)?this._amount(a.market_score,1):"—")} / ${esc(numeric(a.risk_score)?this._amount(a.risk_score,1):"—")}</b></span><span class="rowvalue"><b>${esc(this._money(r.values[c]))}</b><small>${esc(reason||pct)}</small>${numeric(basis?.unrealized)?`<small class="${Number(basis.unrealized)>0?"gain":Number(basis.unrealized)<0?"loss":""}">${esc(basisText+this._money(basis.unrealized))} · ${esc(this._amount(basis.unrealized_pct,2))}%</small>`:""}</span><span class="chev">${open?"⌃":"⌄"}</span>
+        <span class="wideprice"><small>${esc(t.price)}</small><b>${esc(prefix+this._money(fallback?.unit_price??r.prices[c],r.kind))}</b></span><span class="widescore"><small>${esc(t.score)} / ${esc(t.risk)}</small><b>${esc(numeric(a.market_score)?this._amount(a.market_score,1):"—")} / ${esc(numeric(a.risk_score)?this._amount(a.risk_score,1):"—")}</b></span><span class="rowvalue"><b>${esc(prefix+this._money(fallback?.value??r.values[c]))}</b><small>${esc(reason||pct)}</small>${numeric(basis?.unrealized)?`<small class="${Number(basis.unrealized)>0?"gain":Number(basis.unrealized)<0?"loss":""}">${esc(basisText+prefix+this._money(basis.unrealized))} · ${esc(this._amount(basis.unrealized_pct,2))}%</small>`:""}</span><span class="chev">${open?"⌃":"⌄"}</span>
       </button>${open?`<div class="holding-detail"><div class="metrics compact">
-        ${this._metric(t.price,this._money(r.prices[c],r.kind))}${this._metric(t.share,pct)}
-        ${this._metric(t.quantity,this._amount(r.quantity,18)+" "+r.symbol)}${this._metric(t.quote,(r.quote_source||t.unavailable)+(r.quote_at?" · "+this._date(r.quote_at):"")+(r.quote_session==="closed"?" · "+t.closed:""))}
+        ${this._metric(t.price,prefix+this._money(fallback?.unit_price??r.prices[c],r.kind))}${this._metric(t.share,pct)}
+        ${this._metric(t.quantity,this._amount(r.quantity,18)+" "+r.symbol)}${this._metric(t.quote,(fallback?.source||r.quote_source||t.unavailable)+(fallback?" · "+this._date(fallback.at):r.quote_at?" · "+this._date(r.quote_at):"")+(r.quote_session==="closed"?" · "+t.closed:""))}
         ${this._metric(t.score,numeric(a.market_score)?this._amount(a.market_score,1):"—")}${this._metric(t.risk,numeric(a.risk_score)?this._amount(a.risk_score,1):"—")}
-        ${basis&&numeric(basis.average)?this._metric(t.basis,basisText+this._money(basis.average,r.kind))+this._metric(t.invested,basisText+this._money(basis.invested))+this._metric(t.pnl,basisText+this._money(basis.unrealized)):""}
+        ${basis&&numeric(basis.average)?this._metric(t.basis,basisText+this._money(basis.average,r.kind))+this._metric(t.invested,basisText+this._money(basis.invested))+this._metric(t.pnl,basisText+prefix+this._money(basis.unrealized)):""}
         ${basis?.market_fx&&histRef?this._metric(t.fxReference,"USD/SEK "+this._amount(histRef.rate,6)+" · "+this._date(histRef.observed_at)):""}
         ${r.fx?.[c]?this._metric(t.fx,r.fx[c].base+"/"+r.fx[c].target+" "+this._amount(r.fx[c].rate,6)+" · "+this._date(r.fx[c].observed_at)+(r.fx[c].session==="closed"?" · "+t.closed:"")):""}
-        </div>${r.instrument_id?`<div class="section-top"><b>${esc(t.marketHistory)}</b><div class="chips">${this._chips(Object.keys(ASSET_PERIODS),this._assetPeriod,"assetperiod")}</div></div>${this._periodChange(plot?.points,this._assetPeriod,true,r.kind)}${numeric(basis?.average)?`<div class="note"><span class="basis-key"></span>${esc(t.basisLatest)}: ${esc(basisText+this._money(basis.average,r.kind))}${basis.market_fx?" · "+esc(t.fxReference):""}</div>`:""}${chart||`<div class="empty">${esc(plot?.loading?t.loading:t.marketUnavailable)}</div>`}`:""}</div>`:""}</div>`;
+        </div>${this._pricePanel(r)}${r.instrument_id?`<div class="section-top"><b>${esc(t.marketHistory)}</b><div class="chips">${this._chips(Object.keys(ASSET_PERIODS),this._assetPeriod,"assetperiod")}</div></div>${this._periodChange(plot?.points,this._assetPeriod,true,r.kind)}${numeric(basis?.average)?`<div class="note"><span class="basis-key"></span>${esc(t.basisLatest)}: ${esc(basisText+this._money(basis.average,r.kind))}${basis.market_fx?" · "+esc(t.fxReference):""}</div>`:""}${chart||`<div class="empty">${esc(plot?.loading?t.loading:t.marketUnavailable)}</div>`}`:""}</div>`:""}</div>`;
     }
     _allocation(rows,total){
       const t=this._t,c=this._currency;
@@ -524,6 +585,7 @@
       .filepick{display:inline-flex;position:relative;cursor:pointer;overflow:hidden}.filepick:focus-within{outline:2px solid #9af4c8}.filepick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.filerow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;font-size:12px;overflow-wrap:anywhere}.txchips{margin:8px 0;flex-wrap:wrap}.txlist{max-height:420px}.basis-key{display:inline-block;width:25px;border-top:2px dashed #a2afbf;margin-right:6px;vertical-align:middle}.import-label input[type=text]{min-width:0;background:#213449;color:#e9f1fb;padding:8px;border:1px solid #3a526a;border-radius:8px}.gain{color:#48dfa0!important}.loss{color:#f06674!important}.period-change{display:flex;flex-direction:column;gap:3px;margin:6px 0}.period-change small{color:var(--muted);font-size:11px}.wideprice,.widescore{display:none}.import-panel{padding-top:10px}.import-label{display:grid;gap:4px;margin:9px 0;font-size:12px}.import-label input[type=file],.import-label select{max-width:100%;background:#213449;color:#e9f1fb;padding:8px;border:1px solid #3a526a;border-radius:8px}.event-preview{max-height:260px;overflow:auto}.event-preview div{border-bottom:1px solid #293d50;padding:7px}.event-preview b,.event-preview small{display:block}
       @container (min-width:700px){ha-card{padding:22px;max-width:1400px;margin:auto}.metrics:not(.compact){grid-template-columns:repeat(5,minmax(0,1fr))}.chart svg{height:220px}.holding-row{gap:16px}.wideprice,.widescore{display:block;text-align:right;flex:0 0 135px}.wideprice b,.widescore b{display:block;font-size:14px}.rowvalue{min-width:145px}.allocation-list{grid-template-columns:repeat(4,minmax(0,1fr))}.holding-detail .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.import-panel{max-width:850px}.chart-labels{font-size:12px}}
       @media(max-width:400px){ha-card{padding:12px}.chip{padding:4px 6px;font-size:11px}.header img{width:34px;height:34px}.chart svg{height:112px}.rowvalue b{font-size:12px}.signal{font-size:9px;padding:3px 4px}.holding-row{gap:5px}}
+      .price-fields{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0}.price-fields label{display:grid;gap:4px;font-size:12px;min-width:0}.price-fields input,.price-fields select{box-sizing:border-box;max-width:100%;padding:8px;border:1px solid #879eb955;border-radius:8px;color:inherit;background:var(--card-background-color,#142839)}.chip.warn{color:#efb966;white-space:normal;margin-top:6px}
       </style>`;
       const header=`<div class="header"><img src="/my_portfolio/brand.png" alt=""><div class="title"><strong>My Portfolio</strong><small>${esc(d?.scope==="combined"?(this._lang==="sv"?"Aktier · Revolut X":"Equities · Revolut X"):t.scope)}</small></div><div class="chips">${this._chips(["SEK","USD"],c,"currency")}</div></div>`;
       if(!d){this.shadowRoot.innerHTML=css+`<ha-card>${header}<div class="empty ${this._error?"error":""}">${esc(this._error||t.loading)}${this._error?`<br><button class="retry" data-act="retry">${esc(t.retry)}</button>`:""}</div></ha-card>`;return;}
@@ -531,22 +593,32 @@
       const visible=rows.filter(r=>this._filter==="all"||r.kind===this._filter);
       const small=visible.filter(r=>numeric(r.allocation[c])&&Number(r.allocation[c])<2),main=visible.filter(r=>!small.includes(r));
       const history=this._history;
-      const historyPoints=history&&(!history.scope||history.scope===d.scope)&&(!history.currency||history.currency===c)&&(!history.period||history.period===this._period)&&((history.group||"all")===this._historyGroup)?history.points:[];
-      const chart=graph(historyPoints,this._locale,c,45*60000);
+      const series=history&&(!history.scope||history.scope===d.scope)&&(!history.currency||history.currency===c)&&(!history.period||history.period===this._period)&&((history.group||"all")===this._historyGroup)?{verified:history.points||[],...history.series}:{verified:[]};
+      const sv=this._lang==="sv";
+      const labels=sv?{verified:"Kompletta",estimated:"Uppskattade",partial:"Delvärden"}:{verified:"Complete",estimated:"Estimated",partial:"Partial"};
+      const options=Object.keys(labels).filter(k=>series[k]?.length);
+      const latest=options.slice().sort((a,b)=>Date.parse(series[b].at(-1).t)-Date.parse(series[a].at(-1).t))[0];
+      const quality=options.includes(this._historyQuality)?this._historyQuality:latest||"verified";
+      const historyPoints=series[quality]||[], verified=quality==="verified"&&quality===latest;
+      const chart=graph(historyPoints,this._locale,c,quality==="verified"?45*60000:22*60000);
+      const qualityBar=options.some(k=>k!=="verified")?`<div class="chips">${options.map(k=>`<button class="chip ${k===quality?"active":""}" data-act="quality" data-value="${k}">${labels[k]}</button>`).join("")}</div><div class="note">${esc(labels[quality])} · ${esc(this._date(historyPoints.at(-1)?.t))} · ${esc(this._money(historyPoints.at(-1)?.v))}${quality==="partial"?(sv?" · Innehav utan pris ingår inte.":" · Unpriced holdings excluded."):""}</div>`:"";
       const status=!s.revx_enabled?t.inactive:d.balances_stale?t.stale:t.fresh;
-      const value=total.complete?total.value:total.priced_subtotal;
-      const perf=d.performance_summary?.[c]||{};
+      const estimated=numeric(total.estimated_value),approx=!!total.fallback_count;
+      const value=total.complete?total.value:total.estimated_value??total.indicative_subtotal??total.priced_subtotal;
+      const perf={...d.performance_summary?.[c]};
+      if(estimated)Object.assign(perf,{total_result:perf.estimated_result,total_result_pct:perf.estimated_pct,unrealized_holdings:perf.estimated_unrealized,total_market_fx:true,unrealized_market_fx:true});
       const pmoney=(v,approx)=>numeric(v)?(approx?"≈ ":"")+this._money(v):"—";
       const coverage=perf.security_count!==undefined?` · ${perf.basis_count}/${perf.security_count} ${this._lang==="sv"?"anskaffningsvärden":"cost bases"} · ${perf.net_flow_count}/${perf.flow_count} ${this._lang==="sv"?"kapitalflöden":"cash flows"}`:"";
       this.shadowRoot.innerHTML=css+`<ha-card>${header}
-        <div class="section-top"><span class="value-label">${esc(total.complete?t.total:t.partial)}</span><span class="badge ${d.balances_stale?"warn":""}">${esc(status)}</span></div>
-        <div class="hero">${esc(this._money(value))}</div>${this._historyGroup==="all"?this._periodChange(historyPoints,this._period):""}<div class="subline">${esc(t.current)}${!total.complete?` · ${total.priced_count}/${total.holding_count}`:""}</div>
+        <div class="section-top"><span class="value-label">${esc(total.complete?t.total:estimated?(sv?"Uppskattat portföljvärde":"Estimated portfolio value"):approx?(sv?"Uppskattat delbelopp":"Estimated subtotal"):t.partial)}</span><span class="badge ${d.balances_stale?"warn":""}">${esc(status)}</span></div>
+        <div class="hero">${approx?"≈ ":""}${esc(this._money(value))}</div>${total.complete&&verified&&this._historyGroup==="all"?this._periodChange(historyPoints,this._period):""}<div class="subline">${esc(t.current)}${!total.complete?` · ${total.priced_count}/${total.holding_count}`:""}</div>
+        ${this._coverage(rows,total)}
         <div class="metrics">${this._metric(t.cash,this._money(total.cash))}${this._metric(t.holdings,String(rows.length))}
-        ${this._metric(t.cap,pmoney(perf.net_invested,perf.net_market_fx))}${this._metric(t.unrealizedHoldings,pmoney(perf.unrealized_holdings,perf.unrealized_market_fx),perf.unrealized_holdings)}${this._metric(t.totalResult,pmoney(perf.total_result,perf.total_market_fx)+(numeric(perf.total_result_pct)?" ("+(Number(perf.total_result_pct)>0?"+":"")+this._amount(perf.total_result_pct,2)+" %)":""),perf.total_result)}</div><div class="note">${esc((perf.cash_flow_complete? (this._lang==="sv"?"Baserat på importerad aktiedepå och avstämd krypto":"Based on imported equity account and reconciled crypto"):t.pending)+coverage+(perf.market_fx?" · "+t.fxReference:"")+(numeric(perf.total_result_pct)?(this._lang==="sv"?" · Resultat/nettoinsatt, ej TWR":" · Result/net invested, not TWR"):""))}</div>
+        ${this._metric(t.cap,pmoney(perf.net_invested,perf.net_market_fx))}${this._metric(estimated?(sv?"Uppskattat orealiserat":"Est. unrealized"):t.unrealizedHoldings,pmoney(perf.unrealized_holdings,perf.unrealized_market_fx),perf.unrealized_holdings)}${this._metric(estimated?(sv?"Uppskattat resultat":"Est. result"):t.totalResult,pmoney(perf.total_result,perf.total_market_fx)+(numeric(perf.total_result_pct)?" ("+(Number(perf.total_result_pct)>0?"+":"")+this._amount(perf.total_result_pct,2)+" %)":""),perf.total_result)}</div><div class="note">${esc((perf.cash_flow_complete? (this._lang==="sv"?"Baserat på importerad aktiedepå och avstämd krypto":"Based on imported equity account and reconciled crypto"):t.pending)+coverage+(perf.market_fx?" · "+t.fxReference:"")+(numeric(perf.total_result_pct)?(this._lang==="sv"?" · Resultat/nettoinsatt, ej TWR":" · Result/net invested, not TWR"):""))}</div>
         <div class="footer"><span>${esc(t.last)}: ${esc(this._date(d.balance_as_of))}</span><button class="refresh" data-act="manual" ${(!s.manual_balance_available||this._manualPending)?"disabled":""}>${esc(t.refresh)}</button></div>
         <div class="note">${esc(t.next)}: ${esc(s.manual_balance_available?t.ready:this._date(s.next_manual_balance_poll))}</div>${this._manualError?`<div class="note error">${esc(t.manualFail)}</div>`:""}
         <div class="section"><div class="section-top"><b>${esc(t.history)}</b><div class="chips">${this._chips(PERIODS,this._period,"period")}</div></div>
-        <div class="chips">${["all","equity","crypto"].map(k=>`<button class="chip ${this._historyGroup===k?"active":""}" data-act="historygroup" data-value="${k}" aria-pressed="${this._historyGroup===k}">${esc((this._lang==="sv"?{all:"Allt",equity:"Aktier inkl. kontanter",crypto:"Krypto"}:{all:"All",equity:"Equity incl. cash",crypto:"Crypto"})[k])}</button>`).join("")}</div>${this._historyGroup!=="all"?this._periodChange(historyPoints,this._period):""}${chart||`<div class="empty">${esc(t.waiting)}</div>`}<p class="note">${esc(t.historyNote)} ${this._historyGroup==="crypto"?(this._lang==="sv"?"Revolut X inklusive eventuella kontanter.":"Revolut X including any cash."):""}</p></div>
+        <div class="chips">${["all","equity","crypto"].map(k=>`<button class="chip ${this._historyGroup===k?"active":""}" data-act="historygroup" data-value="${k}" aria-pressed="${this._historyGroup===k}">${esc((this._lang==="sv"?{all:"Allt",equity:"Aktier inkl. kontanter",crypto:"Krypto"}:{all:"All",equity:"Equity incl. cash",crypto:"Crypto"})[k])}</button>`).join("")}</div>${qualityBar}${verified&&this._historyGroup!=="all"?this._periodChange(historyPoints,this._period):""}${chart||`<div class="empty">${esc(t.waiting)}</div>`}<p class="note">${esc(t.historyNote)} ${this._historyGroup==="crypto"?(this._lang==="sv"?"Revolut X inklusive eventuella kontanter.":"Revolut X including any cash."):""}</p></div>
         <div class="section"><div class="section-top"><b>${esc(t.holdings)} · ${visible.length}</b><div class="chips">${["all","equity","crypto","cash"].map(k=>`<button class="chip ${this._filter===k?"active":""}" data-act="filter" data-value="${k}">${esc((this._lang==="sv"?{all:"Alla",equity:"Aktier",crypto:"Krypto",cash:"Kontanter"}:{all:"All",equity:"Equity",crypto:"Crypto",cash:"Cash"})[k])}</button>`).join("")}</div></div>
         ${visible.length?main.map(r=>this._row(r,rows.indexOf(r))).join(""):`<div class="empty">${esc(d.balances_available?t.noHoldings:t.noBalance)}</div>`}
         ${small.length?`<button class="small" data-act="small" aria-expanded="${this._showSmall}">${this._showSmall?"⌃":"⌄"} ${esc(t.small)} (${small.length})</button>${this._showSmall?small.map(r=>this._row(r,rows.indexOf(r))).join(""):""}`:""}</div>

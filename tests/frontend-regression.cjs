@@ -14,6 +14,33 @@ const data={totals:{SEK:{complete:true,value:"100",cash:"0",priced_count:1,holdi
 let calls=[];
 card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([method,path,body]);return path.includes("view=dashboard")?data:{points:[{t:"2026-01-01T00:00:00Z",v:"100"},{t:"2026-01-01T00:15:00Z",v:"101"}]};}};
 (async()=>{
+ const alt=new Card();alt.setConfig({language:"sv"});
+ const key="revx:BTC", when="2026-01-01T00:00:00Z";
+ const holding={...row,key,values:{SEK:null},prices:{SEK:null},allocation:{SEK:null},quote_status:"missing",
+   rule:{},fallback:{SEK:{kind:"last",value:"101",unit_price:"101000",price:"101000",currency:"SEK",at:when,source:"<bad>"}}};
+ const model={...data,holdings:[holding],totals:{SEK:{complete:false,holding_count:1,priced_count:0,fallback_count:1,estimated_value:"101"}},
+   performance_summary:{SEK:{estimated_result:"1",estimated_pct:"1",estimated_unrealized:"1"}}};
+ let saved=null;
+ alt._hass={user:{is_admin:true},callApi:async(method,url,body)=>{
+   if(method==="POST"){saved=body;return {saved:true};}
+   return url.includes("view=dashboard")?model:{points:[],series:{estimated:[{t:when,v:"101"}],partial:[]}};
+ }};
+ await alt._load();await alt._loadHistory();
+ const clickPrice=act=>alt._click({target:{closest:()=>({dataset:{act,value:key}})}});
+ clickPrice("coverage");clickPrice("holding");clickPrice("priceedit");
+ assert.match(alt.shadowRoot.innerHTML,/Uppskattat portföljvärde/);
+ assert.match(alt.shadowRoot.innerHTML,/Uppskattat resultat/);
+ assert.match(alt.shadowRoot.innerHTML,/Senast känd/);
+ assert.match(alt.shadowRoot.innerHTML,/Uppskattade/);
+ assert.doesNotMatch(alt.shadowRoot.innerHTML,/<bad>/);
+ assert.match(alt.shadowRoot.innerHTML,/data-act="pricesave"/);
+ alt._priceInput({dataset:{key,price:"price"},value:"0,021"});
+ alt._priceInput({dataset:{key,price:"sensor"},value:"sensor.btc"});
+ await alt._savePrice(key);
+ assert.equal(saved.action,"set_price_rule");
+ assert.equal(saved.data.price,"0.021");
+ assert.equal(saved.data.sensor,"sensor.btc");
+ assert.equal(saved.data.key,key);
  await card._load();
  assert.match(card.shadowRoot.innerHTML,/100,00/);
  assert.match(card.shadowRoot.innerHTML,/Aktier inkl. kontanter/);

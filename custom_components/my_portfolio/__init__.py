@@ -53,6 +53,7 @@ class RuntimeData:
 async def async_setup_entry(hass, entry):
     from .ledger import Ledger
     from .api import PortfolioView
+    from .pricing import enrich
     from .revolut_sync import RevolutSync, StatusStore, normalized_options
     from .revolut_inbox import Inbox
     from .dashboard import Valuations, build_dashboard, market_states
@@ -111,7 +112,9 @@ async def async_setup_entry(hass, entry):
         try:
             now = datetime.now(timezone.utc)
             journal = await hass.async_add_executor_job(ledger.snapshot)
-            data = build_dashboard(revx.balances, revx.status(), market_states(hass), now, {}, journal["event_count"], journal)
+            states = market_states(hass)
+            data = build_dashboard(revx.balances, revx.status(), states, now, {}, journal["event_count"], journal)
+            await enrich(hass, valuations, data, states, now)
             await hass.async_add_executor_job(valuations.record, data)
         except (OSError, sqlite3.Error, ValueError, ArithmeticError):
             logging.getLogger(__name__).warning("My Portfolio valuation observation unavailable")

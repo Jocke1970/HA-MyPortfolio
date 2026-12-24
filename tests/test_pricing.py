@@ -1,0 +1,109 @@
+"""Fallbacks must never become verified quotes, trades or history."""
+import asyncio
+from contextlib import closing
+from datetime import timedelta
+from decimal import Decimal
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace as NS
+import unittest
+
+from custom_components.my_portfolio.dashboard import build_dashboard, Valuations
+from custom_components.my_portfolio.ledger import Ledger, InvalidJournal
+from custom_components.my_portfolio.pricing import configure, enrich, settings, sensor_quote
+from custom_components.my_portfolio.revx_import import preview
+from test_b7 import evidence
+from test_dashboard import NOW, state, balance, dash
+
+
+class PricingTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        tmp=TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.store=Valuations(tmp.name)
+        self.runtime=NS(valuations=self.store)
+        self.path=Path(tmp.name)/"test.sqlite"
+        self.sensor=NS(state="5",entity_id="sensor.test",last_updated=NOW,attributes={"symbol":"ZKJ","unit_of_measurement":"SEK"})
+        self.hass=NS(async_add_executor_job=asyncio.to_thread,states=NS(get=lambda k:self.sensor),
+                     config_entries=NS(async_entries=lambda _: [NS(state=NS(value="loaded"),runtime_data=NS(store=NS(path=self.path)))]))
+        self.balances=[balance("ZKJ","2"),balance("SEK","10")]
+        self.body={"key":"revx:ZKJ","sensor":"","price":"4","currency":"SEK"}
+
+    def cache(self, age):
+        with closing(sqlite3.connect(self.path)) as db,db:
+            db.execute("CREATE TABLE quotes(instrument,currency,source,observed,received,price)")
+            at=(NOW-age).isoformat()
+            db.execute("INSERT INTO quotes VALUES (?,?,?,?,?,?)",("crypto:polyhedra-network","SEK","coingecko",at,at,"3"))
+
+    async def data(self,states=None,now=NOW):
+        states=states or []
+        return await enrich(self.hass,self.store,dash(self.balances,states,now),states,now)
+
+    async def update(self, **kw):
+        return await configure(self.hass,self.runtime,{**self.body,**kw},await self.data(),NOW)
+
+    async def test_order_and_removal(self):
+        self.cache(timedelta(days=1))
+        await self.update(sensor="sensor.test")
+        d=await self.data()
+        self.assertEqual(d["totals"]["SEK"]["estimated_value"],"20")
+        self.assertIsNone(d["totals"]["SEK"]["value"])
+        self.assertIsNone(d["performance_summary"]["SEK"].get("estimated_result"))
+        self.assertEqual(d["totals"]["USD"]["missing_count"],2)
+        d=await self.data([state("crypto:polyhedra-network","7","SEK")])
+        self.assertEqual(d["totals"]["SEK"]["value"],"24")
+        self.assertNotIn("estimated_value",d["totals"]["SEK"])
+        self.sensor.state="unavailable"
+        d=await self.data()
+        self.assertEqual(d["totals"]["SEK"]["estimated_value"],"16")
+        self.assertEqual(d["holdings"][-1]["fallback"]["SEK"]["kind"],"last")
+        self.assertEqual((await self.data(now=NOW+timedelta(days=7)))["totals"]["SEK"]["estimated_value"],"18")
+        self.assertNotIn("estimated_value",(await self.data(now=NOW+timedelta(days=8)))["totals"]["SEK"])
+        await self.update(price="")
+        self.assertFalse(settings(self.store))
+
+    async def test_bad_data_and_no_future(self):
+        self.cache(timedelta(days=-1))
+        self.assertNotIn("estimated_value",(await self.data())["totals"]["SEK"])
+        for bad in ["0","-1","1e10","NaN","inf",None]:
+            with self.assertRaises(InvalidJournal):
+                await self.update(price=bad)
+        self.sensor.attributes["symbol"]="OTHER"
+        with self.assertRaises(InvalidJournal):
+            await self.update(sensor="sensor.test")
+        self.sensor.attributes["symbol"]="ZKJ"
+        self.sensor.last_updated=NOW-timedelta(hours=3)
+        self.assertIsNone(sensor_quote(self.sensor,{"symbol":"ZKJ","instrument_id":None},NOW))
+        self.sensor.last_updated=NOW
+        self.sensor.attributes["currency"]="EUR"
+        with self.assertRaises(InvalidJournal):
+            await self.update(sensor="sensor.test")
+
+    async def test_separate_series(self):
+        self.assertTrue(self.store.record(await self.data()))
+        await self.update()
+        self.assertTrue(self.store.record(await self.data(now=NOW+timedelta(minutes=15))))
+        self.assertTrue(self.store.record(await self.data([state("crypto:polyhedra-network","7","SEK")],NOW+timedelta(minutes=30))))
+        h=self.store.history("24H","SEK",NOW+timedelta(minutes=30))
+        self.assertEqual([x["v"] for x in h["points"]],["24"])
+        self.assertEqual([x["v"] for x in h["series"]["estimated"]],["18"])
+        self.assertEqual([x["v"] for x in h["series"]["partial"]],["10"])
+        self.assertEqual(h["series"]["partial"][0]["missing"],["revx:ZKJ"])
+
+    async def test_reconciled_result_is_estimate_only(self):
+        self.balances=[balance("BTC","0.09")]
+        ledger=Ledger(self.path.parent)
+        status=dict(balance_stale=False,history_stale=False,history_complete=True,detail_complete=True)
+        args=(ledger,self.balances,evidence(),status,dict(unique_transactions=1,references_with_revisions=0))
+        preview(*args,preview(*args)["preview_token"],True)
+        journal=ledger.snapshot(True)
+        await self.update(key="revx:BTC",price="1200")
+        d=build_dashboard(self.balances,status,[],NOW,args[-1],2,journal)
+        await enrich(self.hass,self.store,d,[],NOW)
+        perf=d["performance_summary"]["SEK"]
+        for k in ("estimated_result","estimated_pct","estimated_unrealized"):
+            self.assertEqual(Decimal(perf[k]),Decimal("8"))
+        self.assertIsNone(perf["total_result"])
+        self.assertIsNone(perf["unrealized_holdings"])
+        self.assertEqual(journal,ledger.snapshot(True))

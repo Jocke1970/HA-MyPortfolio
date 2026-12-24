@@ -5,6 +5,7 @@ import sqlite3
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from .const import DOMAIN
+from .pricing import configure, enrich
 from .ledger import InvalidJournal
 from .providers.market_insights_bridge import snapshot
 from .reconciliation import compare_balances
@@ -78,8 +79,10 @@ class PortfolioView(HomeAssistantView):
                 inbox = await hass.async_add_executor_job(runtime.revx.inbox.summary)
                 now=datetime.now(timezone.utc)
                 evidence=await hass.async_add_executor_job(runtime.historical_fx.collect,count,mi_path(hass),now)
-                data = build_dashboard(runtime.revx.balances, runtime.revx.status(), market_states(hass),
+                states = market_states(hass)
+                data = build_dashboard(runtime.revx.balances, runtime.revx.status(), states,
                                        now, inbox, count["event_count"], count,evidence)
+                await enrich(hass, runtime.valuations, data, states, now)
                 data["frontend_status"] = runtime.frontend_status
                 if view == "dashboard_status":
                     from collections import Counter
@@ -162,6 +165,13 @@ class PortfolioView(HomeAssistantView):
                 return self._response(result)
             if request.content_length > 524288:
                 raise InvalidJournal("Expected bounded JSON request")
+            if body["action"]=="set_price_rule":
+                now = datetime.now(timezone.utc)
+                journal = await hass.async_add_executor_job(ledger.snapshot)
+                states = market_states(hass)
+                data = build_dashboard(runtime.revx.balances,runtime.revx.status(),states,now,{},journal["event_count"],journal)
+                await enrich(hass, runtime.valuations, data, states, now)
+                return self._response(await configure(hass,runtime,body["data"],data,now))
             if body["action"] in ("revolut_csv_preview","revolut_csv_commit","nordnet_csv_preview","nordnet_csv_commit"):
                 d=body["data"]; commit=body["action"].endswith("_commit")
                 expected={"files","timezone","mappings"} | ({"preview_token","reviewed"} if commit else set())
