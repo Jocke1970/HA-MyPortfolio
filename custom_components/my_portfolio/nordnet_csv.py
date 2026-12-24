@@ -128,7 +128,10 @@ def _preview(ledger, files, mappings, available, journal, token, reviewed):
         events.append(dict(source="nordnet_csv",scope=account,external_id=digest([account,r[0]]),
                            kind=kind,at=day.isoformat(),postings=posts))
         summaries.append(summary)
-    check(set(mappings)<=set(choices))
+    for isin, mapping in mappings.items():
+        aid = account+":"+isin
+        check(aid in assets and isinstance(mapping,str) and assets[aid].get("market_id")==mapping,
+              "Invalid instrument mapping")
     check_overlap(events, [e for e in journal["events"] if e["source"]=="portfolio_performance"])
     plan = dict(accounts=[dict(id=account,name=name)],assets=list(assets.values()),events=events)
     expected = digest([plan,summaries,journal["event_count"]])

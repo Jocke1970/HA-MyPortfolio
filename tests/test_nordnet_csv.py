@@ -71,4 +71,8 @@ class NordnetTest(unittest.TestCase):
         self.assertRaises(InvalidJournal,self.review,mappings={ISIN:"equity:unknown"})
         self.review(token=token,reviewed=True,mappings={ISIN:MID})
         self.assertEqual(self.review()["rows"][1]["market_id"],MID)
+        same = self.review(mappings={ISIN:MID})
+        self.assertEqual(same["matched_count"],2)
+        self.assertEqual(self.review(token=same["preview_token"],reviewed=True,mappings={ISIN:MID})["new_count"],0)
+        self.assertRaises(InvalidJournal,self.review,mappings={ISIN:"equity:changed"})
         self.assertRaises(InvalidJournal,self.review,token=token,reviewed=True)
