@@ -35,6 +35,21 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(card.shadowRoot.innerHTML,/Valutakurs/);
  card._currency="USD";
 
+ // US trading sessions compress known market closures but preserve breaks.
+ const stock={...row,name:"Example",symbol:"TEST",kind:"equity",instrument_id:"equity:XNAS:TEST",quantity:"1",values:{SEK:"100",USD:"10"},prices:{SEK:"100",USD:"10"}};
+ card._data.holdings.push(stock);card._expanded="TEST";card._currency="SEK";card._assetPeriod="7D";
+ const k=stock.instrument_id+":SEK:7D";
+ card._assetCharts.set(k,{points:[{t:"2026-12-21T20:45:00Z",v:"100"},{t:"2026-12-21T21:00:00Z",v:"101"},{t:"2026-12-22T14:30:00Z",v:"102"},{t:"2026-12-22T17:00:00Z",v:"103"}]});
+ card._render();
+ assert.match(card.shadowRoot.innerHTML,/Handelstid · planerad referenskalender/);
+ assert.match(card.shadowRoot.innerHTML,/Komprimerad handelspaus/);
+ assert.match(card.shadowRoot.innerHTML,/class="chart-axis"/);
+ assert.equal((card._row(stock,1).match(/<circle cx=/g)||[]).length,5);
+ assert.equal((card._row(stock,1).match(/stroke-width="2" vector-effect/g)||[]).length,1);
+ const outside={...stock,instrument_id:"equity:UNKNOWN:TEST"};card._data.holdings[1]=outside;
+ card._assetCharts.set(outside.instrument_id+":SEK:7D",card._assetCharts.get(k));card._render();
+ assert.doesNotMatch(card.shadowRoot.innerHTML,/Handelstid · planerad referenskalender/);
+ card._data.holdings.pop();card._expanded="BTC";card._currency="USD";
  // Verify chart changes, historical crossing, review guard and price display.
  row.cost_basis={currencies:{USD:{average:"100.5",invested:"0.1005",unrealized:"0.1",unrealized_pct:"10"}},timeline:[{at:"2025-12-31T23:59:00Z",kind:"buy",average:{USD:"100.5"}}]};
  card._render();

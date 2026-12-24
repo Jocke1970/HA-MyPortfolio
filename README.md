@@ -2,7 +2,12 @@
 
 Independent Home Assistant portfolio manager, companion to MarketInsights. Actual transactions only; no simulated executions, trading or broker order interface.
 
-**Development status:** 2026.12.0b11 separate observed equity and Revolut X valuation histories on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+**Development status:** 2026.12.0b12 chart axes and US reference trading sessions on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+
+## b12
+- Portfolio and asset charts include labeled value axes and localized fee-inclusive cost references.
+- US XNAS/XNYS equity charts compress planned off-session time using the same 2026–2027 US exchange-calendar reference as MarketInsights. Trading-data gaps remain unconnected, sessions are labeled as reference only, and other exchanges or dates outside calendar coverage use calendar time. No price observations are invented.
+- SEK chart observations preserve the original source timestamps and FX treatment; no off-session price or FX points are synthesized.
 
 ## b11
 - Portfolio history can show all holdings, the equity accounts including cash, or Revolut X including cash. New snapshots include separate observed totals per currency; existing all-portfolio history is preserved without backfilling.
