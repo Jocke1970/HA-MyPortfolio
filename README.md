@@ -2,7 +2,10 @@
 
 Independent Home Assistant portfolio manager, companion to MarketInsights. Actual transactions only; no simulated executions, trading or broker order interface.
 
-**Development status:** 2026.12.0b15 acquisition price references on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+**Development status:** 2026.12.0b16 compact import header on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
+
+## b16 development
+- Keep the import/export chips on the header row when expanded; scroll the chip row on narrow screens. Keep the selected panel below.
 
 ## b15 development
 - Compact import, FX-evidence and experimental Yahoo export tabs. One panel opens at a time; the tab row scrolls on narrow screens.

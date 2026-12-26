@@ -80,7 +80,7 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  // Yahoo export appears for a loaded dashboard and cannot download an unreviewed preview.
  card._importsOpen=true;card._importTab="yahoo";card._yahooOpen=true;
  card._render();assert.match(card.shadowRoot.innerHTML,/Yahoo-export · förhandsversion/);
- assert.match(card.shadowRoot.innerHTML,/class="import-tabs"/);
+ assert.match(card.shadowRoot.innerHTML,/class="import-header"[^]*?data-act="imports"[^]*?class="import-tabs"/);
  card._yahooOpen=true;card._yahooPreview={items:[],complete:false,broker_reconciled:false,csv:null,event_count:0};card._render();
  assert.match(card.shadowRoot.innerHTML,/data-act="yahoodownload" disabled/);
  assert.match(card.shadowRoot.innerHTML,/Export spärrad/);
