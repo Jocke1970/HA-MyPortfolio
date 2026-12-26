@@ -77,6 +77,11 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  card._assetCharts.set(outside.instrument_id+":SEK:7D",card._assetCharts.get(k));card._render();
  assert.doesNotMatch(card.shadowRoot.innerHTML,/Handelstid · planerad referenskalender/);
  card._data.holdings.pop();card._expanded="BTC";card._currency="USD";
+ // Yahoo export appears for a loaded dashboard and cannot download an unreviewed preview.
+ assert.match(card.shadowRoot.innerHTML,/Export till Yahoo Finance/);
+ card._yahooOpen=true;card._yahooPreview={items:[],complete:false,broker_reconciled:false,csv:null,event_count:0};card._render();
+ assert.match(card.shadowRoot.innerHTML,/data-act="yahoodownload" disabled/);
+ assert.match(card.shadowRoot.innerHTML,/Export spärrad/);
  // Verify chart changes, historical crossing, review guard and price display.
  row.cost_basis={currencies:{USD:{average:"100.5",invested:"0.1005",unrealized:"0.1",unrealized_pct:"10"}},timeline:[{at:"2025-12-31T23:59:00Z",kind:"buy",average:{USD:"100.5"}}]};
  card._render();

@@ -5,6 +5,8 @@ Independent Home Assistant portfolio manager, companion to MarketInsights. Actua
 **Development status:** 2026.12.0b15 acquisition price references on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
 
 ## b15 development
+- Experimental local Yahoo Finance CSV preview for current booked holdings. User-provided Yahoo symbols and quote currencies require review; mismatched currency, sales/unsupported history and unreconciled Revolut X block download. Only buys with reconciled current holdings are represented, not a transaction-history export. Import/update semantics, fee columns and Yahoo acceptance are unverified: test in a separate Yahoo portfolio. No upload or journal mutation.
+
 - Each holding chart has two independently toggled moving-average prices. White dashes include acquisition fees. Blue dots exclude them. Tap either legend entry to rescale the chart. Visibility is per holding while the card remains mounted.
 - Green means above the recorded cost including purchase fees. Amber means the market price covers the purchase price but falls short of covering fees. Red means below the purchase price. Gray marks the time before ownership, missing cost data and exact break-even. Prospective selling fees are excluded.
 - When the fee is withheld in crypto, the blue line uses the gross quantity before withholding. Cash fees are removed from the blue line. Both retain recorded taxes. Sales reduce each remaining cost proportionally. When a trade statement provides no fee breakdown, only the inclusive reference is available and colors use that reference.

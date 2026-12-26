@@ -15,6 +15,7 @@ from .pp_import import preview as pp_preview
 from .revx_import import preview as revx_import_preview
 from .historical_fx import mi_path
 from .revolut_csv import preview as csv_preview
+from .yahoo_export import preview as yahoo_preview, csv_text as yahoo_csv
 from .nordnet_csv import preview as nordnet_preview
 
 
@@ -165,6 +166,14 @@ class PortfolioView(HomeAssistantView):
                 return self._response(result)
             if request.content_length > 524288:
                 raise InvalidJournal("Expected bounded JSON request")
+            if body["action"]=="yahoo_preview":
+                d=body["data"]
+                if not isinstance(d,dict) or set(d)!={"mappings"}:
+                    raise InvalidJournal("Invalid Yahoo export request")
+                journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
+                result=await hass.async_add_executor_job(yahoo_preview,journal,d["mappings"],runtime.revx.balances,runtime.revx.status())
+                result["csv"]=yahoo_csv(result) if result["complete"] else None
+                return self._response(result)
             if body["action"]=="set_price_rule":
                 now = datetime.now(timezone.utc)
                 journal = await hass.async_add_executor_job(ledger.snapshot)
