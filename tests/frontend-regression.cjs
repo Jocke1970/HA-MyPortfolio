@@ -78,7 +78,9 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.doesNotMatch(card.shadowRoot.innerHTML,/Handelstid · planerad referenskalender/);
  card._data.holdings.pop();card._expanded="BTC";card._currency="USD";
  // Yahoo export appears for a loaded dashboard and cannot download an unreviewed preview.
- assert.match(card.shadowRoot.innerHTML,/Export till Yahoo Finance/);
+ card._importsOpen=true;card._importTab="yahoo";card._yahooOpen=true;
+ card._render();assert.match(card.shadowRoot.innerHTML,/Yahoo-export · förhandsversion/);
+ assert.match(card.shadowRoot.innerHTML,/class="import-tabs"/);
  card._yahooOpen=true;card._yahooPreview={items:[],complete:false,broker_reconciled:false,csv:null,event_count:0};card._render();
  assert.match(card.shadowRoot.innerHTML,/data-act="yahoodownload" disabled/);
  assert.match(card.shadowRoot.innerHTML,/Export spärrad/);
@@ -127,7 +129,7 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  card._currency="USD";
  card._data.performance_summary={USD:{net_invested:"100",unrealized_holdings:"10",total_result:"12",total_result_pct:"12",net_market_fx:true,unrealized_market_fx:false,market_fx:true,basis_count:1,security_count:1,net_flow_count:1,flow_count:1,cash_flow_complete:true}};
  card._data.missing_external_flows=[{key:"fake",at:"2026-01-01T00:00:00Z",amount:"100",kind:"deposit"}];
- card._importsOpen=true;card._flowOpen=true;card._render();
+ card._importsOpen=true;card._importTab="flows";card._flowOpen=true;card._render();
  assert.match(card.shadowRoot.innerHTML,/Totalt resultat/);
  assert.match(card.shadowRoot.innerHTML,/class="gain">[^<]+\(\+12 %\)/);
  assert.match(card.shadowRoot.innerHTML,/Historisk marknads-FX/);
@@ -143,7 +145,7 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  }};
  await nn._reviewCsv(false);
  assert.match(nn._csvPanel(),/46.99 SEK/);assert.doesNotMatch(nn._csvPanel(),/<unsafe>/);
- card._csvOpen=true;
+ card._importTab="csv";card._csvOpen=true;
  await card._change({target:{dataset:{csv:"files"},files:[{name:"one.csv",size:5,text:async()=>"first"}]}});
  await card._change({target:{dataset:{csv:"files"},files:[{name:"two.csv",size:6,text:async()=>"second"},{name:"copy.csv",size:5,text:async()=>"first"}]}});
  assert.equal(card._csvFiles.length,2);assert.equal(card._csvNames[1],"two.csv");
@@ -154,18 +156,18 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(card.shadowRoot.innerHTML,/data-act="csvcommit" disabled/);
  assert.match(card.shadowRoot.innerHTML,/Köp · Demo/);
  assert.match(card.shadowRoot.innerHTML,/data-act="txfilter" data-value="equity"/);
- card._data.missing_reference_times=["2026-01-01T00:00:00+00:00"];card._referenceOpen=true;card._render();
+ card._data.missing_reference_times=["2026-01-01T00:00:00+00:00"];card._importTab="references";card._referenceOpen=true;card._render();
  assert.match(card.shadowRoot.innerHTML,/data-act="referenceconfirm"[^>]+disabled/);
  await card._confirmReference(card._data.missing_reference_times[0]);assert(!calls.some(x=>x[2]?.action==="confirm_historical_reference"));
  await card._reviewCsv(true);assert(!calls.some(x=>x[2]?.action==="revolut_csv_commit"));
- card._revxOpen=true;card._revxPreview={preview_token:"opaque",new_count:2,start_ms:0,end_ms:1,purchases:[]};
+ card._importTab="revx";card._revxOpen=true;card._revxPreview={preview_token:"opaque",new_count:2,start_ms:0,end_ms:1,purchases:[]};
  card._revxReviewed=false;card._render();
  assert.match(card.shadowRoot.innerHTML,/data-act="revxcommit" disabled/);
  await card._reviewRevx(true);assert(!calls.some(x=>x[2]?.action==="revx_import_commit"));
  await card._manual();assert(!calls.some(x=>x[0]==="POST"));
  card._data.totals.USD={complete:false,value:null,priced_subtotal:null,priced_count:0,holding_count:1};card._render();
  assert.match(card.shadowRoot.innerHTML,/Värderat delbelopp/);
- card._ppOpen=true;card._ppXml="<client/>";card._ppFilename="test.xml";
+ card._importTab="pp";card._ppOpen=true;card._ppXml="<client/>";card._ppFilename="test.xml";
  card._ppPreview={preview_token:"opaque",new_count:1,duplicate_count:0,skipped_accounts:1,accounts:[{}],securities:[],events:[]};
  card._ppReviewed=false;card._render();
  assert.match(card.shadowRoot.innerHTML,/data-act="ppcommit" disabled/);

@@ -5,6 +5,7 @@ Independent Home Assistant portfolio manager, companion to MarketInsights. Actua
 **Development status:** 2026.12.0b15 acquisition price references on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
 
 ## b15 development
+- Compact import, FX-evidence and experimental Yahoo export tabs. One panel opens at a time; the tab row scrolls on narrow screens.
 - Experimental local Yahoo Finance CSV preview for current booked holdings. User-provided Yahoo symbols and quote currencies require review; mismatched currency, sales/unsupported history and unreconciled Revolut X block download. Only buys with reconciled current holdings are represented, not a transaction-history export. Import/update semantics, fee columns and Yahoo acceptance are unverified: test in a separate Yahoo portfolio. No upload or journal mutation.
 
 - Each holding chart has two independently toggled moving-average prices. White dashes include acquisition fees. Blue dots exclude them. Tap either legend entry to rescale the chart. Visibility is per holding while the card remains mounted.
