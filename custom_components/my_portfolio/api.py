@@ -192,6 +192,15 @@ class PortfolioView(HomeAssistantView):
                     a=s.attributes; mid=a.get("instrument_id"); ticker=a.get("symbol")
                     if isinstance(mid,str) and mid.startswith("equity:") and isinstance(ticker,str) and a.get("unit_of_measurement")=="USD":
                         available.setdefault(ticker,set()).add(mid)
+                # Optional MI interface contains only reviewed instrument identities.
+                try:
+                    from custom_components.market_insights.myportfolio_sources_api import async_reviewed_equity_sources
+                    for item in await async_reviewed_equity_sources(hass):
+                        mid,ticker=item.get("instrument_id"),item.get("symbol")
+                        if isinstance(mid,str) and mid.startswith("equity:") and isinstance(ticker,str):
+                            available.setdefault(ticker,set()).add(mid)
+                except (ImportError,AttributeError,OSError,ValueError,TypeError,KeyError):
+                    pass
                 journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
                 if body["action"].startswith("nordnet_csv_"):
                     result=await hass.async_add_executor_job(nordnet_preview,ledger,d["files"],d["mappings"],available,journal,d.get("preview_token"),d.get("reviewed",False))

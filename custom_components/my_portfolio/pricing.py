@@ -101,11 +101,36 @@ def recent(path, instruments, now):
     return out
 
 
+async def market_insights_quote(hass, instrument_id, now):
+    """Use a reviewed MarketInsights binding as an explicitly estimated quote."""
+    if not instrument_id or not instrument_id.startswith("equity:"):
+        return None
+    try:
+        from custom_components.market_insights.myportfolio_sources_api import async_source_snapshot
+        data, status = await async_source_snapshot(hass, instrument_id)
+    except (ImportError, AttributeError, OSError, ValueError, TypeError, KeyError):
+        return None
+    if (status != 200 or data.get("status") != "available"
+            or data.get("instrument_id") != instrument_id
+            or data.get("identity_status") != "user_confirmed_unverified"
+            or data.get("timestamp_kind") != "ha_state_update_not_trade_time"
+            or data.get("currency") not in CURRENCIES):
+        return None
+    price = number(data.get("price"))
+    at = time_at(data.get("source_updated_at"))
+    if (price is None or not Decimal("1e-18") <= price < Decimal("1e20")
+            or not at or at.utcoffset() is None or not timedelta(0) <= now-at <= SENSOR_AGE):
+        return None
+    return dict(price=str(price), currency=data["currency"], at=at.isoformat(),
+                source=data.get("source_entity", "easy_stock"), kind="sensor")
+
+
 async def enrich(hass, store, data, states, now):
     rules = await hass.async_add_executor_job(settings,store)
     missing = {r["instrument_id"] for r in data["holdings"] if r["instrument_id"]
                and r["kind"]!="cash" and None in r["values"].values()}
     last = await hass.async_add_executor_job(recent,mi_path(hass),missing,now) if missing else {}
+    bound = {mid: await market_insights_quote(hass,mid,now) for mid in missing}
     with localcontext() as ctx:
         ctx.prec = 70
         for row in data["holdings"]:
@@ -121,7 +146,7 @@ async def enrich(hass, store, data, states, now):
                 if old["status"]=="stale" and old["currency"] in CURRENCIES:
                     history.append(dict(kind="last",price=old["price"],currency=old["currency"],
                                         source=old["source"],at=old["observed_at"]))
-            apply(row,states,now,sensor,history,rule.get("manual"))
+            apply(row,states,now,sensor or bound.get(row["instrument_id"]),history,rule.get("manual"))
         summarize(data)
     return data
 

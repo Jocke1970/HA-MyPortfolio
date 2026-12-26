@@ -170,6 +170,8 @@ def preview(ledger,files,timezone_name,mappings,available,journal,token=None,rev
     matched=set(); plan_events=[]; summaries=[]; flow_matches=[]; new_assets={"cash:USD":{"id":"cash:USD","name":"USD","symbol":"USD","kind":"cash"}}
     last=max((datetime.fromisoformat(e["at"]) for e in existing),default=None)
     candidates={}
+    selected_mappings={}
+    unresolved=set()
     for t in trades:
         econ=(t["kind"],t["ticker"],t["quantity"],t["cash"])
         matches=[]
@@ -204,8 +206,15 @@ def preview(ledger,files,timezone_name,mappings,available,journal,token=None,rev
                     candidates[ticker]=options
                     mapping=mappings.get(ticker)
                     if mapping is None and len(options)==1: mapping=options[0]
-                    require(mapping in options,"New ticker requires one verified MarketInsights identity")
-                    asset={"id":"revstock:"+digest(mapping)[:32],"name":ticker,"symbol":ticker,"kind":"equity","market_id":mapping}
+                    if mapping is not None:
+                        require(mapping in options,"Invalid or unavailable market mapping")
+                        selected_mappings[ticker]=mapping
+                        asset={"id":"revstock:"+digest(mapping)[:32],"name":ticker,"symbol":ticker,"kind":"equity","market_id":mapping}
+                    else:
+                        # Placeholder is only used inside a rolled-back preview.
+                        # It is never committed or exposed as a real identity.
+                        unresolved.add(ticker)
+                        asset={"id":"revstock:"+digest(["preview-unresolved",aid,ticker])[:32],"name":ticker,"symbol":ticker,"kind":"equity","market_id":None}
                     known[ticker]=asset;new_assets[asset["id"]]=asset
                 posts.append(leg(asset["id"],-sign*t["quantity"]))
             e={"source":SOURCE,"scope":aid,"external_id":t["ref"],"kind":kind,"at":utc(t["at"]),"postings":posts}
@@ -224,6 +233,7 @@ def preview(ledger,files,timezone_name,mappings,available,journal,token=None,rev
     plan={"accounts":[account],"assets":list(new_assets.values()),"events":plan_events}
     expected=digest([plan,sorted(matched),summaries,flow_matches,journal["event_count"]])
     if token is not None:
+        require(not unresolved,"Resolve all new instrument mappings before booking")
         require(reviewed is True and token==expected,"Review required or statement/journal changed")
     check_journal={**journal,"events":journal["events"]+plan_events}
     if fx_store:
@@ -240,4 +250,4 @@ def preview(ledger,files,timezone_name,mappings,available,journal,token=None,rev
             flow_status="retry_required"
     return {"preview_token":expected,"committed":token is not None,"new_count":sum(x["status"]=="inserted" for x in result),
             "matched_count":len(matched),"formats":formats,"account":account["name"],"rows":summaries,
-            "flow_matches":flow_matches,"flow_status":flow_status,"candidates":candidates,"fee_breakdown":"not_reported_for_new_trades"}
+            "flow_matches":flow_matches,"flow_status":flow_status,"candidates":candidates,"selected_mappings":selected_mappings,"unresolved":sorted(unresolved),"fee_breakdown":"not_reported_for_new_trades"}

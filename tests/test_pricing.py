@@ -8,10 +8,13 @@ import sqlite3
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as NS
 import unittest
+from unittest.mock import patch
+import sys
+from types import ModuleType
 
 from custom_components.my_portfolio.dashboard import build_dashboard, Valuations
 from custom_components.my_portfolio.ledger import Ledger, InvalidJournal
-from custom_components.my_portfolio.pricing import configure, enrich, settings, sensor_quote
+from custom_components.my_portfolio.pricing import configure, enrich, settings, sensor_quote, market_insights_quote
 from custom_components.my_portfolio.revx_import import preview
 from test_b7 import evidence
 from test_dashboard import NOW, state, balance, dash
@@ -42,6 +45,27 @@ class PricingTest(unittest.IsolatedAsyncioTestCase):
 
     async def update(self, **kw):
         return await configure(self.hass,self.runtime,{**self.body,**kw},await self.data(),NOW)
+
+    async def test_reviewed_market_insights_source_is_estimated_and_fresh(self):
+        module = ModuleType("custom_components.market_insights.myportfolio_sources_api")
+        mid = "equity:XNAS:DEMO"
+        base = {"instrument_id": mid, "status": "available", "price": "12.30",
+                "currency": "USD", "source_entity": "sensor.demo",
+                "source_updated_at": NOW.isoformat(),
+                "timestamp_kind": "ha_state_update_not_trade_time",
+                "identity_status": "user_confirmed_unverified"}
+        async def snapshot(hass, instrument):
+            self.assertEqual(instrument, mid)
+            return base, 200
+        module.async_source_snapshot = snapshot
+        with patch.dict(sys.modules, {module.__name__: module}):
+            q = await market_insights_quote(self.hass, mid, NOW)
+            self.assertEqual((q["price"], q["kind"]), ("12.30", "sensor"))
+            for field, value in (("status", "unbound"), ("identity_status", "unverified"),
+                                 ("timestamp_kind", "trade_time"), ("source_updated_at", (NOW-timedelta(days=1)).isoformat())):
+                previous = base[field]; base[field] = value
+                self.assertIsNone(await market_insights_quote(self.hass, mid, NOW))
+                base[field] = previous
 
     async def test_order_and_removal(self):
         self.cache(timedelta(days=1))

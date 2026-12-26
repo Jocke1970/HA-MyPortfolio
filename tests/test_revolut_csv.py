@@ -67,6 +67,25 @@ class CsvTest(unittest.TestCase):
                     TRADES.replace("BUY - MARKET","DIVIDEND"),TRADES+TRADES.splitlines()[-1]+"\n"):
             with self.assertRaises(InvalidJournal):self.run_preview(bad)
         self.assertEqual(self.l.snapshot()["event_count"],3)
+    def test_unresolved_instrument_preview_is_read_only_and_requires_mapping(self):
+        self.available = {}
+        before = self.l.snapshot(include_events=True)
+        p = self.run_preview(bank=False)
+        self.assertEqual(p["unresolved"], ["DEMO"])
+        self.assertEqual(p["candidates"], {"DEMO": []})
+        self.assertEqual(p["new_count"], 3)
+        self.assertEqual(self.l.snapshot(include_events=True), before)
+        with self.assertRaises(InvalidJournal):
+            self.run_preview(token=p["preview_token"], reviewed=True, bank=False)
+        self.assertEqual(self.l.snapshot(include_events=True), before)
+        self.available = {"DEMO": {"equity:XNAS:DEMO"}}
+        p = self.run_preview(bank=False)
+        self.assertEqual(p["selected_mappings"], {"DEMO": "equity:XNAS:DEMO"})
+        self.assertEqual(p["unresolved"], [])
+        self.run_preview(token=p["preview_token"], reviewed=True, bank=False)
+        self.assertEqual(self.run_preview(bank=False)["matched_count"], 3)
+        self.assertEqual(self.l.snapshot()["event_count"], 3)
+
     def test_no_bank_inference_from_report_fx(self):
         self.pp();p=self.run_preview(bank=False)
         self.assertEqual(p["flow_matches"],[])
