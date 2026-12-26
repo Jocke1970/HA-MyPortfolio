@@ -84,6 +84,11 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  card._yahooOpen=true;card._yahooPreview={items:[],complete:false,broker_reconciled:false,csv:null,event_count:0};card._render();
  assert.match(card.shadowRoot.innerHTML,/data-act="yahoodownload" disabled/);
  assert.match(card.shadowRoot.innerHTML,/Export spärrad/);
+ card._yahooPreview={items:[],complete:true,broker_reconciled:true,csv:"test",event_count:0};card._yahooReviewed=false;card._render();
+ assert.match(card.shadowRoot.innerHTML,/data-act="yahoodownload" disabled/);
+ await card._change({target:{dataset:{yahoo:"review"},checked:true}});
+ assert.doesNotMatch(card.shadowRoot.innerHTML,/data-act="yahoodownload" disabled/);
+ card._yahooDirty=true;card._render();assert.match(card.shadowRoot.innerHTML,/data-act="yahoodownload" disabled/);
  // Verify chart changes, historical crossing, review guard and price display.
  row.cost_basis={currencies:{USD:{average:"100.5",invested:"0.1005",unrealized:"0.1",unrealized_pct:"10"}},timeline:[{at:"2025-12-31T23:59:00Z",kind:"buy",average:{USD:"100.5"}}]};
  card._render();

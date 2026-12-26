@@ -5,11 +5,12 @@ Independent Home Assistant portfolio manager, companion to MarketInsights. Actua
 **Development status:** 2026.12.0b16 compact import header on dev. No stable release yet. Do not import irreplaceable production history into this initial version without a verified backup and acceptance tests.
 
 ## b16 development
+- Yahoo export may convert historical SEK/USD cash legs only using stored historical evidence. Market FX is explicitly identified in preview as an estimate; missing FX blocks export. Crypto Yahoo symbol suffix must agree with the selected quote currency. Review is required before download; exported CSV does not preserve FX provenance. Yahoo interpretation, fees and updating an existing portfolio remain unverified.
 - Keep the import/export chips on the header row when expanded; scroll the chip row on narrow screens. Keep the selected panel below.
 
 ## b15 development
 - Compact import, FX-evidence and experimental Yahoo export tabs. One panel opens at a time; the tab row scrolls on narrow screens.
-- Experimental local Yahoo Finance CSV preview for current booked holdings. User-provided Yahoo symbols and quote currencies require review; mismatched currency, sales/unsupported history and unreconciled Revolut X block download. Only buys with reconciled current holdings are represented, not a transaction-history export. Import/update semantics, fee columns and Yahoo acceptance are unverified: test in a separate Yahoo portfolio. No upload or journal mutation.
+- Experimental local Yahoo Finance CSV preview for current booked holdings. User-provided Yahoo symbols and quote currencies require review; unsupported currency conversion, sales/unsupported history and unreconciled Revolut X block download. Only buys with reconciled current holdings are represented, not a transaction-history export. Import/update semantics, fee columns and Yahoo acceptance are unverified: test in a separate Yahoo portfolio. No upload or journal mutation.
 
 - Each holding chart has two independently toggled moving-average prices. White dashes include acquisition fees. Blue dots exclude them. Tap either legend entry to rescale the chart. Visibility is per holding while the card remains mounted.
 - Green means above the recorded cost including purchase fees. Amber means the market price covers the purchase price but falls short of covering fees. Red means below the purchase price. Gray marks the time before ownership, missing cost data and exact break-even. Prospective selling fees are excluded.

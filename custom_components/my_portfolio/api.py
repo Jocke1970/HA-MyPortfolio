@@ -171,7 +171,8 @@ class PortfolioView(HomeAssistantView):
                 if not isinstance(d,dict) or set(d)!={"mappings"}:
                     raise InvalidJournal("Invalid Yahoo export request")
                 journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
-                result=await hass.async_add_executor_job(yahoo_preview,journal,d["mappings"],runtime.revx.balances,runtime.revx.status())
+                evidence=await hass.async_add_executor_job(runtime.historical_fx.collect,journal,mi_path(hass),datetime.now(timezone.utc))
+                result=await hass.async_add_executor_job(yahoo_preview,journal,d["mappings"],runtime.revx.balances,runtime.revx.status(),evidence)
                 result["csv"]=yahoo_csv(result) if result["complete"] else None
                 return self._response(result)
             if body["action"]=="set_price_rule":
