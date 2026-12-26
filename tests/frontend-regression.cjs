@@ -181,5 +181,25 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  await card._previewPP(true);
  assert(calls.some(x=>x[2]?.action==="pp_commit"&&x[2].data.preview_token==="opaque"));
  assert.equal(card._ppXml,null);
+ // Reviewed Easy Stock daily history is shown in its own currency, with date-only labels.
+ const dailyCard=new Card();dailyCard.setConfig({language:"sv"});dailyCard._currency="SEK";dailyCard._assetPeriod="7D";
+ const dailyRow={...row,name:"Demo",symbol:"DEMO",kind:"equity",key:"demo",instrument_id:"equity:XNYS:DEMO",
+   values:{SEK:null,USD:null},prices:{SEK:null,USD:null},allocation:{SEK:null,USD:null},quote_status:"missing",rule:{},
+   fallback:{SEK:{kind:"sensor",value:"20",unit_price:"20",price:"2",currency:"USD",at:when,source:"sensor.demo",unrealized:"-1"}},
+   cost_basis:{currencies:{SEK:{average:"21",invested:"21",unrealized:null,market_fx:true}},timeline:[]}};
+ dailyCard._data={...data,holdings:[dailyRow]};dailyCard._expanded="demo";
+ let dailyCalls=[];dailyCard._hass={callApi:async(method,url)=>{
+   dailyCalls.push(url);
+   if(url.includes("local_history"))return {points:[]};
+   return {instrument_id:dailyRow.instrument_id,status:"available",history:{status:"available",source:"easy_stock_local_cache",identity_status:"user_confirmed_unverified",timeframe:"1d",timestamp_kind:"exchange_date",currency:"USD",adjustment_status:"unknown",points:[{date:"2025-12-30",close:"1.9"},{date:"2025-12-31",close:"2.0"},{date:"2026-01-01",close:"2.1"}]}};
+ }};
+ await dailyCard._loadAsset();const dailyHtml=dailyCard._row(dailyRow,0);
+ assert.match(dailyHtml,/dagliga stängningskurser i USD/);
+ assert.match(dailyHtml,/US\$/);assert.doesNotMatch(dailyHtml,/≈ ≈/);
+ assert.doesNotMatch(dailyHtml,/data-basis="incl"/);
+ assert(dailyCalls.some(url=>url.includes("myportfolio_sources")));
+ // The daily fallback must never be treated as SEK or as verified data for another instrument.
+ dailyCard._assetCharts.clear();dailyCard._hass.callApi=async(method,url)=>url.includes("local_history")?{points:[]}:{instrument_id:"equity:XNYS:OTHER",status:"available",history:{status:"available",currency:"SEK",points:[{date:"2025-12-31",close:"200"}]}};
+ await dailyCard._loadAsset();assert.equal(dailyCard._assetCharts.get(dailyRow.instrument_id+":SEK:7D").daily,undefined);
  console.log("Frontend regression: currency, escaped content, chart, expansion, cooldown, missing valuation OK");
 })().catch(e=>{console.error(e);process.exitCode=1;});
