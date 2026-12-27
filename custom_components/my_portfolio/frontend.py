@@ -34,6 +34,8 @@ async def async_register_frontend(hass):
         await hass.http.async_register_static_paths([
             StaticPathConfig(CARD_PATH,str(Path(__file__).parent/"www"/"my-portfolio-card.js"),False),
             StaticPathConfig("/my_portfolio/brand.png",str(Path(__file__).parent/"brand"/"icon.png"),True),
+            StaticPathConfig("/my_portfolio/revolut.svg",str(Path(__file__).parent/"brand"/"revolut.svg"),True),
+            StaticPathConfig("/my_portfolio/nordnet.webp",str(Path(__file__).parent/"brand"/"nordnet.webp"),True),
         ])
         hass.data["my_portfolio_frontend_registered"]=True
     try:
