@@ -17,6 +17,7 @@ from .revolut_csv import preview as csv_preview
 from .yahoo_export import preview as yahoo_preview, csv_text as yahoo_csv
 from .nordnet_csv import preview as nordnet_preview
 from .legacy_compare import compare as legacy_compare
+from .legacy_simulation import simulate as legacy_simulate
 
 
 def transaction_page(journal,offset,filter_kind):
@@ -155,6 +156,14 @@ class PortfolioView(HomeAssistantView):
                 journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
                 fx_path=getattr(getattr(runtime,"historical_fx",None),"path",None)
                 result=await hass.async_add_executor_job(legacy_compare,d["files"],d["broker"],d["timezone"],journal,fx_path)
+                return self._response(result)
+            if body["action"] == "legacy_simulate":
+                d=body["data"]
+                if not isinstance(d,dict) or set(d)!={"files","timezone"}:
+                    raise InvalidJournal("Invalid simulation")
+                journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
+                fx_path=getattr(getattr(runtime,"historical_fx",None),"path",None)
+                result=await hass.async_add_executor_job(legacy_simulate,d["files"],d["timezone"],journal,fx_path,datetime.now(timezone.utc))
                 return self._response(result)
             if body["action"]=="yahoo_preview":
                 d=body["data"]

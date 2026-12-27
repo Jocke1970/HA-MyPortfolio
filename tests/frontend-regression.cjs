@@ -292,7 +292,11 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(auditHtml,/Avgift kan inte jämföras/);assert.doesNotMatch(auditHtml,/data-act="csvcommit"/);
  audit._legacyComparison.file_rows=[{at:when,kind:"buy",symbol:"DEMO",amount:"5",currency:"USD",quantity:"1",status:"booked",account:"Demo account",pp_candidate:false}];
  assert.match(audit._legacyComparisonPanel(),/Redan bokförd/);assert.match(audit._legacyComparisonPanel(),/Demo account/);
- audit._resetCsv();assert.equal(audit._legacyComparison,null);
+ audit._legacyComparison.broker="revolut";audit._hass={callApi:async(method,url,body)=>{assert.equal(body.action,"legacy_simulate");return {read_only:true,can_apply:false,simulated:true,account:"Test",balances_unchanged:true,changes:[{kind:"buy",symbol:"DEMO",net_amount:"31",currency:"USD",old_at:when,broker_at:when,fee_from_pp:"1"}],bases:[{symbol:"DEMO",before:{costs:{USD:"31"},excluding_fees:{USD:"15"}},after:{costs:{USD:"31"},excluding_fees:{USD:null}}}],blockers:["fee_excluded_basis_changed","replacement_not_implemented"]};}};
+ await audit._simulateLegacy();let simHtml=audit._legacySimulationPanel();
+ assert.match(simHtml,/Simulerad ersättning/);assert.match(simHtml,/Inget bokförs eller ersätts/);
+ assert.match(simHtml,/exklusive avgifter ändras eller saknas/);assert.doesNotMatch(simHtml,/data-act="csvcommit"/);
+ audit._resetCsv();assert.equal(audit._legacyComparison,null);assert.equal(audit._legacySimulation,null);
  // Cash is separate from securities, while valuation and allocation still include it.
  const split=new Card();split.setConfig({language:"sv"});
  const stockNok={...row,key:"nokia",name:"Nokia",symbol:"NOK",kind:"equity",instrument_id:"equity:XNYS:NOK",values:{SEK:"100",USD:"10"},prices:{SEK:"100",USD:"10"},allocation:{SEK:"50",USD:"50"},quantity:"1"};

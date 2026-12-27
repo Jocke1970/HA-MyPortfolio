@@ -90,6 +90,21 @@ class ApiTest(unittest.TestCase):
         with self.assertRaises(web.HTTPForbidden):
             asyncio.run(PortfolioView().post(Request(admin=False,body=body)))
 
+    def test_legacy_simulation_is_admin_and_cannot_apply(self):
+        from test_revolut_csv import TRADES
+        journal={"accounts":[],"assets":[],"events":[],"event_count":0}
+        body={"action":"legacy_simulate","data":{"files":[TRADES],"timezone":"UTC"}}
+        req=Request(admin=True,body=body);req.ledger.snapshot=lambda include_events=False: journal
+        response=asyncio.run(PortfolioView().post(req))
+        self.assertEqual(response.status,200)
+        result=json.loads(response.text)
+        self.assertTrue(result["read_only"]);self.assertFalse(result["can_apply"])
+        self.assertEqual(journal["events"],[])
+        with self.assertRaises(web.HTTPForbidden):
+            asyncio.run(PortfolioView().post(Request(admin=False,body=body)))
+        req=Request(admin=True,body={"action":"legacy_simulate","data":{"files":[TRADES],"timezone":"UTC","apply":True}})
+        self.assertEqual(asyncio.run(PortfolioView().post(req)).status,400)
+
     def test_private_status_and_preview(self):
         for view, expected in (("revolut_x_status", {"mode":"read_only_preview"}),
                                ("revolut_x_preview", {"booked":False, "balances":None, "status":{"balance_stale":True}, "reconciliation":{"status":"not_configured","rows":[]}})):

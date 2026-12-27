@@ -97,7 +97,7 @@ def _fx_status(path, keys):
                 if (m is not None and not isinstance(m,dict)) or (x is not None and not isinstance(x,dict)):
                     raise ValueError("Invalid FX evidence")
                 result[key]={"market_reference":market is not None,"external_flow":external is not None,
-                    "market":{k:m.get(k) for k in ("rate","observed_at","source","method") } if m else None,
+                    "market":{k:m.get(k) for k in ("rate","observed_at","received_at","source","method","pair","reference") } if m else None,
                     "external":{k:x.get(k) for k in ("sek_amount","reference","method")} if x else None}
             return result
     except (OSError, sqlite3.Error, ValueError, TypeError):
