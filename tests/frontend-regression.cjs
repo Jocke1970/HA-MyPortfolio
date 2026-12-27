@@ -207,5 +207,66 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  // The daily fallback must never be treated as SEK or as verified data for another instrument.
  dailyCard._assetCharts.clear();dailyCard._hass.callApi=async(method,url)=>url.includes("local_history")?{points:[]}:{instrument_id:"equity:XNYS:OTHER",status:"available",history:{status:"available",currency:"SEK",points:[{date:"2025-12-31",close:"200"}]}};
  await dailyCard._loadAsset();assert.equal(dailyCard._assetCharts.get(dailyRow.instrument_id+":SEK:7D").daily,undefined);
+ // New CSV identities are reviewed before registering a separate MarketInsights binding.
+ const regCard=new Card();regCard.setConfig({language:"sv"});regCard._csvOpen=true;regCard._csvFiles=["synthetic"];
+ regCard._csvPreview={unresolved:["DEMO"],candidates:{DEMO:[]},rows:[],flow_matches:[],account:"Test",new_count:1,matched_count:0};
+ regCard._click({target:{closest:()=>({dataset:{act:"instrumentstart",value:"DEMO"}})}});
+ assert.match(regCard._csvPanel(),/Börsens MIC/);
+ await regCard._change({target:{dataset:{instrument:"mic"},value:"XNAS"}});
+ const candidate={entity_id:"sensor.demo",quote_status:"fresh",currency:{observed:"USD",status:"matches"},isin:{status:"unverified"},exchange_mic:{status:"unverified"},instrument_type:{status:"unverified"},timestamp_kind:"ha_state_update_not_trade_time"};
+ let regCalls=[],savedItem=null;
+ regCard._hass={callApi:async(method,url,body)=>{
+   regCalls.push({method,url,body});
+   if(url.endsWith("myportfolio_candidates"))return {candidates:[candidate]};
+   if(url.endsWith("myportfolio_registry")&&method==="GET")return {revision:4,instruments:[]};
+   if(url.endsWith("myportfolio_registry")&&method==="POST"){savedItem=body.instrument;return {revision:5};}
+   if(url.includes("myportfolio_sources?")&&method==="GET")return {registry_revision:5,binding_revision:2,status:"unbound"};
+   if(url.endsWith("myportfolio_sources")&&method==="POST")return {changed:true,binding_revision:3};
+   if(url==="my_portfolio"&&body.action==="revolut_csv_preview")return {unresolved:[],candidates:{DEMO:["equity:XNAS:DEMO"]},selected_mappings:{DEMO:"equity:XNAS:DEMO"},rows:[],flow_matches:[],account:"Test",new_count:1,matched_count:0};
+   throw Error("unexpected API");
+ }};
+ await regCard._searchInstrument();
+ assert.equal(regCalls.length,1);assert.deepEqual(Object.keys(regCalls[0].body),["instrument"]);
+ assert(!JSON.stringify(regCalls[0].body).includes("synthetic"));
+ await regCard._change({target:{dataset:{instrument:"entity"},value:"sensor.demo"}});
+ await regCard._saveInstrument();assert.equal(regCalls.length,1); // no review, no mutation
+ await regCard._change({target:{dataset:{instrument:"review"},checked:true}});
+ await regCard._saveInstrument();
+ assert.equal(savedItem.instrument_id,"equity:XNAS:DEMO");
+ assert(regCalls.some(x=>x.url.endsWith("myportfolio_sources")&&x.body.reviewed===true));
+ assert(regCalls.some(x=>x.body?.action==="revolut_csv_preview"));
+ assert(!regCalls.some(x=>x.body?.action==="revolut_csv_commit"));
+ assert.equal(regCard._csvReviewed,false);
+ const unsafe=new Card();unsafe.setConfig({language:"sv"});unsafe._csvFiles=["synthetic"];
+ unsafe._csvPreview={unresolved:["DEMO"],candidates:{DEMO:[]},rows:[],flow_matches:[]};
+ unsafe._instrumentDraft={ticker:"DEMO",name:"DEMO",mic:"XNAS",isin:"",candidates:[{...candidate,isin:{status:"conflict"}}],entity:"sensor.demo",reviewed:true};
+ unsafe._instrumentDraft.searched=JSON.stringify(unsafe._instrumentMetadata());
+ let unsafeCalls=[];unsafe._hass={callApi:async(...a)=>{unsafeCalls.push(a);return {};}};
+ await unsafe._saveInstrument();assert.equal(unsafeCalls.length,0);
+ // A failed binding leaves the registered identity intact and can be retried safely.
+ const retry=new Card();retry.setConfig({language:"sv"});retry._csvFiles=["synthetic"];
+ retry._csvPreview={unresolved:["DEMO"],candidates:{DEMO:[]},rows:[],flow_matches:[]};
+ retry._instrumentDraft={ticker:"DEMO",name:"DEMO",mic:"XNAS",isin:"",candidates:[candidate],entity:"sensor.demo",reviewed:true};
+ retry._instrumentDraft.searched=JSON.stringify(retry._instrumentMetadata());
+ let stored=null,bindAttempts=0,registerCount=0;
+ retry._hass={callApi:async(method,url,body)=>{
+   if(url.endsWith("myportfolio_registry")&&method==="GET")return {revision:stored?1:0,instruments:stored?[stored]:[]};
+   if(url.endsWith("myportfolio_registry")&&method==="POST"){registerCount++;stored=body.instrument;return {revision:1};}
+   if(url.includes("myportfolio_sources?")&&method==="GET")return {registry_revision:1,binding_revision:0,status:"unbound"};
+   if(url.endsWith("myportfolio_sources")&&method==="POST"){if(++bindAttempts===1)throw Error("bind failed");return {changed:true};}
+   if(url==="my_portfolio")return {unresolved:[],candidates:{},rows:[],flow_matches:[]};
+   throw Error("unexpected API");
+ }};
+ await retry._saveInstrument();assert.equal(registerCount,1);assert.equal(retry._instrumentDraft.reviewed,false);
+ assert.match(retry._instrumentDraft.message,/registrerades/);
+ retry._instrumentDraft.reviewed=true;await retry._saveInstrument();
+ assert.equal(registerCount,1);assert.equal(bindAttempts,2);assert.equal(retry._instrumentDraft,null);
+ // Differing existing metadata is never overwritten by the preview flow.
+ const conflict=new Card();conflict.setConfig({language:"sv"});conflict._csvFiles=["synthetic"];
+ conflict._csvPreview={unresolved:["DEMO"],candidates:{DEMO:[]},rows:[],flow_matches:[]};
+ conflict._instrumentDraft={ticker:"DEMO",name:"DEMO",mic:"XNAS",isin:"",candidates:[candidate],entity:"sensor.demo",reviewed:true};
+ conflict._instrumentDraft.searched=JSON.stringify(conflict._instrumentMetadata());
+ let writes=0;conflict._hass={callApi:async(method,url)=>{if(method==="POST")writes++;return {revision:1,instruments:[{...conflict._instrumentMetadata(),name:"Different"}]};}};
+ await conflict._saveInstrument();assert.equal(writes,0);assert(conflict._instrumentDraft.message);
  console.log("Frontend regression: currency, escaped content, chart, expansion, cooldown, missing valuation OK");
 })().catch(e=>{console.error(e);process.exitCode=1;});

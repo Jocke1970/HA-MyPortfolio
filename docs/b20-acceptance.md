@@ -1,0 +1,7 @@
+# b20 – reviewed Revolut instrument mapping
+
+For an unresolved ticker in a Revolut trading-account CSV preview, the user can enter the instrument name, exchange MIC and optional ISIN, and search local Easy Stock sensors. The CSV's ticker and currency do not establish an exchange or identity. Candidate metadata and freshness must be reviewed; a separate confirmation is required before registering and binding the source in MarketInsights. Only instrument metadata and the sensor identifier are sent to MarketInsights.
+
+The registration and binding are separate operations. If registration succeeds but binding fails, the interface reports the partial result and supports retrying with unchanged metadata. A conflicting existing instrument or binding is not overwritten. The CSV import is previewed again afterward; journal booking still requires a separate explicit confirmation and a fresh preview token.
+
+Acceptance: test a synthetic new USD equity against a local Easy Stock sensor, a missing sensor, ambiguous and conflicting candidates, a stale sensor, registry revision conflicts, a failed bind followed by retry, and repeat import without duplicated transactions. Verify that only reviewed metadata reaches MarketInsights and that no booking occurs before import approval. Existing identity is user-confirmed but not independently verified. Nordnet, Portfolio Performance and crypto workflows are unchanged in this stage.
