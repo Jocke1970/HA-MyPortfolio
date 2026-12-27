@@ -14,7 +14,7 @@ from types import ModuleType
 
 from custom_components.my_portfolio.dashboard import build_dashboard, Valuations
 from custom_components.my_portfolio.ledger import Ledger, InvalidJournal
-from custom_components.my_portfolio.pricing import configure, enrich, settings, sensor_quote, market_insights_quote
+from custom_components.my_portfolio.pricing import configure, enrich, settings, sensor_quote, market_insights_quote, apply
 from custom_components.my_portfolio.revx_import import preview
 from test_b7 import evidence
 from test_dashboard import NOW, state, balance, dash
@@ -54,7 +54,7 @@ class PricingTest(unittest.IsolatedAsyncioTestCase):
                 "source_updated_at": NOW.isoformat(),
                 "timestamp_kind": "ha_state_update_not_trade_time",
                 "identity_status": "user_confirmed_unverified"}
-        async def snapshot(hass, instrument):
+        async def snapshot(hass, instrument, *, include_history=False):
             self.assertEqual(instrument, mid)
             return base, 200
         module.async_source_snapshot = snapshot
@@ -66,6 +66,55 @@ class PricingTest(unittest.IsolatedAsyncioTestCase):
                 previous = base[field]; base[field] = value
                 self.assertIsNone(await market_insights_quote(self.hass, mid, NOW))
                 base[field] = previous
+
+    async def test_dated_daily_close_is_only_an_estimate_with_strict_age_and_identity(self):
+        module = ModuleType("custom_components.market_insights.myportfolio_sources_api")
+        mid = "equity:XNYS:DEMO"
+        h = {"status":"available", "source":"easy_stock_local_cache",
+             "identity_status":"user_confirmed_unverified", "timeframe":"1d",
+             "timestamp_kind":"exchange_date", "currency":"USD", "timezone":"America/New_York",
+             "adjustment_status":"unknown", "points":[{"date":"2025-12-30", "close":"8.28"}]}
+        data = {"instrument_id":mid, "status":"source_unavailable_or_stale", "history":h}
+        async def snapshot(hass, instrument, *, include_history=False):
+            self.assertTrue(include_history)
+            return data, 200
+        module.async_source_snapshot = snapshot
+        with patch.dict(sys.modules, {module.__name__: module}):
+            q = await market_insights_quote(self.hass, mid, NOW)
+            self.assertEqual((q["kind"], q["price"], q["observed_date"]), ("daily_last", "8.28", "2025-12-30"))
+            self.assertNotIn("at",q)
+            row={"values":{"USD":None,"SEK":None},"quantity":"2", "cost_basis":{"currencies":{"USD":{"invested":"18"}}}}
+            apply(row,[],NOW,q,[],None)
+            self.assertEqual(row["fallback"]["USD"]["value"],"16.56")
+            self.assertEqual(row["fallback"]["USD"]["unrealized"],"-1.44")
+            self.assertNotIn("SEK",row["fallback"])  # no invented FX
+            for field,value in (("identity_status","unverified"), ("source","other"),
+                                ("timestamp_kind","trade_time"), ("currency","EUR"),
+                                ("timezone","not/a-zone"), ("adjustment_status","adjusted")):
+                before=h[field];h[field]=value
+                self.assertIsNone(await market_insights_quote(self.hass,mid,NOW))
+                h[field]=before
+            for point in ({"date":"2025-12-24","close":"8.28"},
+                          {"date":"2026-01-03","close":"8.28"},
+                          {"date":"2025-12-30","close":"0"}):
+                h["points"]=[point]
+                self.assertIsNone(await market_insights_quote(self.hass,mid,NOW))
+            h["points"]=[{"date":"2025-12-30","close":"8.28"}]
+            data["status"]="source_identity_conflict"
+            self.assertIsNone(await market_insights_quote(self.hass,mid,NOW))
+            data["status"]="source_unavailable_or_stale";data["instrument_id"]="equity:XNYS:OTHER"
+            self.assertIsNone(await market_insights_quote(self.hass,mid,NOW))
+
+    async def test_dated_close_recorded_as_estimated_not_verified(self):
+        d=await self.data()
+        row=d["holdings"][-1]
+        q={"kind":"daily_last","source":"easy_stock","value":"3", "observed_date":"2025-12-30"}
+        row["fallback"]={"SEK":q}
+        d["totals"]["SEK"]["indicative_subtotal"]="13"
+        self.assertTrue(self.store.record(d))
+        h=self.store.history("24H","SEK",NOW)
+        self.assertEqual(h["points"],[])
+        self.assertEqual(h["series"]["estimated"][0]["v"],"13")
 
     async def test_order_and_removal(self):
         self.cache(timedelta(days=1))

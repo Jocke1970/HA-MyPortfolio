@@ -258,7 +258,7 @@ class Valuations:
                     quality="partial" if None in amounts else "estimated"
                     extra[group+":"+c]={"quality":quality,"value":decimal_string(sum(Decimal(v) for v in amounts if v is not None)),
                         "missing":[r.get("key") for r,v in zip(rows,amounts) if v is None],
-                        "sources":[[r.get("key"),f["kind"],f["source"],f["at"]] for r,f in zip(rows,fallback) if f]}
+                        "sources":[[r.get("key"),f["kind"],f["source"],f.get("observed_date",f.get("at"))] for r,f in zip(rows,fallback) if f]}
             payload["extra"]=extra
         with closing(self.connect()) as db,db:
             return db.execute("INSERT OR IGNORE INTO observations VALUES (?,?,?)",(bucket,at.isoformat(),json.dumps(payload))).rowcount==1

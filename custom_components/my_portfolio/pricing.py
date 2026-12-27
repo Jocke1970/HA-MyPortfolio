@@ -1,11 +1,12 @@
 """Local fallback quotes. Never mutate the journal or primary quote fields."""
 from contextlib import closing
-from datetime import timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, localcontext
 import json
 from pathlib import Path
 import re
 import sqlite3
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .dashboard import CURRENCIES, decimal_string, fx_observation, number, quote, time_at
 from .historical_fx import mi_path
@@ -101,28 +102,63 @@ def recent(path, instruments, now):
     return out
 
 
+def fallback_time(q):
+    """Use the start of an exchange date for conservative age checks only."""
+    if q.get("timestamp_kind") != "exchange_date":
+        return time_at(q.get("at"))
+    try:
+        day = date.fromisoformat(q["observed_date"])
+        if day.isoformat() != q["observed_date"]:
+            return None
+        return datetime.combine(day, time.min, tzinfo=ZoneInfo(q["timezone"]))
+    except (ValueError, TypeError, KeyError, ZoneInfoNotFoundError):
+        return None
+
+
 async def market_insights_quote(hass, instrument_id, now):
-    """Use a reviewed MarketInsights binding as an explicitly estimated quote."""
+    """Use only a reviewed source; daily closes are dated estimates, not live quotes."""
     if not instrument_id or not instrument_id.startswith("equity:"):
         return None
     try:
         from custom_components.market_insights.myportfolio_sources_api import async_source_snapshot
-        data, status = await async_source_snapshot(hass, instrument_id)
+        data, status = await async_source_snapshot(hass, instrument_id, include_history=True)
     except (ImportError, AttributeError, OSError, ValueError, TypeError, KeyError):
         return None
-    if (status != 200 or data.get("status") != "available"
-            or data.get("instrument_id") != instrument_id
-            or data.get("identity_status") != "user_confirmed_unverified"
-            or data.get("timestamp_kind") != "ha_state_update_not_trade_time"
-            or data.get("currency") not in CURRENCIES):
+    if status != 200 or data.get("instrument_id") != instrument_id:
         return None
-    price = number(data.get("price"))
-    at = time_at(data.get("source_updated_at"))
+    if (data.get("status") == "available"
+            and data.get("identity_status") == "user_confirmed_unverified"
+            and data.get("timestamp_kind") == "ha_state_update_not_trade_time"
+            and data.get("currency") in CURRENCIES):
+        price = number(data.get("price"))
+        at = time_at(data.get("source_updated_at"))
+        if (price is not None and Decimal("1e-18") <= price < Decimal("1e20")
+                and at and at.utcoffset() is not None and timedelta(0) <= now-at <= SENSOR_AGE):
+            return dict(price=str(price), currency=data["currency"], at=at.isoformat(),
+                        source=data.get("source_entity", "easy_stock"), kind="sensor")
+    # The MI endpoint only returns this history after checking the active reviewed
+    # binding, its metadata fingerprint and the source identity for conflicts.
+    if data.get("status") not in ("available", "source_unavailable_or_stale"):
+        return None
+    h = data.get("history") or {}
+    if (h.get("status") != "available" or h.get("source") != "easy_stock_local_cache"
+            or h.get("identity_status") != "user_confirmed_unverified"
+            or h.get("timeframe") != "1d" or h.get("timestamp_kind") != "exchange_date"
+            or h.get("currency") not in CURRENCIES or h.get("adjustment_status") != "unknown"
+            or not isinstance(h.get("points"), list) or not h["points"]):
+        return None
+    point = h["points"][-1]
+    if not isinstance(point, dict):
+        return None
+    price = number(point.get("close"))
+    q = dict(kind="daily_last", source="easy_stock", price=str(price), currency=h["currency"],
+             observed_date=point.get("date"), timezone=h.get("timezone"),
+             timestamp_kind="exchange_date", adjustment_status="unknown")
+    at = fallback_time(q)
     if (price is None or not Decimal("1e-18") <= price < Decimal("1e20")
-            or not at or at.utcoffset() is None or not timedelta(0) <= now-at <= SENSOR_AGE):
+            or at is None or not timedelta(0) <= now-at <= MAX_AGE):
         return None
-    return dict(price=str(price), currency=data["currency"], at=at.isoformat(),
-                source=data.get("source_entity", "easy_stock"), kind="sensor")
+    return q
 
 
 async def enrich(hass, store, data, states, now):
@@ -158,7 +194,8 @@ def apply(row, states, now, sensor, last, manual):
             continue
         preferred = sorted(last,key=lambda q:(time_at(q["at"]),q["currency"]==c),reverse=True)
         for q in [sensor,*preferred,manual]:
-            if not q or not timedelta(0)<=now-time_at(q["at"])<=MAX_AGE:
+            at = fallback_time(q) if q else None
+            if at is None or not timedelta(0)<=now-at<=MAX_AGE:
                 continue
             rate, fx = fx_observation(states,q["currency"],c,now)
             if rate is None:

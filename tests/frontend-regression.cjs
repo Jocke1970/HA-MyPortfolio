@@ -198,6 +198,12 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(dailyHtml,/US\$/);assert.doesNotMatch(dailyHtml,/≈ ≈/);
  assert.doesNotMatch(dailyHtml,/data-basis="incl"/);
  assert(dailyCalls.some(url=>url.includes("myportfolio_sources")));
+ const missingRow={...dailyRow,fallback:{}};
+ assert.doesNotMatch(dailyCard._row(missingRow,0),/≈\s*—/);
+ const closeRow={...dailyRow,fallback:{SEK:{kind:"daily_last",value:"20",unit_price:"20",price:"2",currency:"USD",source:"easy_stock",timestamp_kind:"exchange_date",observed_date:"2025-12-30",unrealized:"-1"}}};
+ const closeHtml=dailyCard._row(closeRow,0);
+ assert.match(closeHtml,/Dagsstängning/);assert.match(closeHtml,/2025-12-30/);
+ assert.doesNotMatch(closeHtml,/≈\s*≈/);
  // The daily fallback must never be treated as SEK or as verified data for another instrument.
  dailyCard._assetCharts.clear();dailyCard._hass.callApi=async(method,url)=>url.includes("local_history")?{points:[]}:{instrument_id:"equity:XNYS:OTHER",status:"available",history:{status:"available",currency:"SEK",points:[{date:"2025-12-31",close:"200"}]}};
  await dailyCard._loadAsset();assert.equal(dailyCard._assetCharts.get(dailyRow.instrument_id+":SEK:7D").daily,undefined);
