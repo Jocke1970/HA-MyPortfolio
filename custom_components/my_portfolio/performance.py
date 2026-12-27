@@ -43,6 +43,7 @@ def summary(journal,balances,status,inbox,rows,totals,evidence,now):
                 net+=value
                 estimated|=reference
             bases=[r.get("cost_basis",{}).get("currencies",{}).get(c) if r.get("cost_basis") else None for r in securities]
+            known_basis=[b for b in bases if b and b.get("invested") is not None]
             known=[b for b in bases if b and b.get("unrealized") is not None]
             pnl_complete=revx_ok and bool(securities) and len(known)==len(securities)
             net_complete=valid and bool(flows) and count==len(flows)
@@ -53,7 +54,7 @@ def summary(journal,balances,status,inbox,rows,totals,evidence,now):
             result[c]={"net_invested":str(net) if net_complete else None,
                        "net_flow_count":count,"flow_count":len(flows),
                        "unrealized_holdings":str(unrealized) if pnl_complete else None,
-                       "basis_count":len(known),"security_count":len(securities),
+                       "basis_count":len(known_basis),"security_count":len(securities),
                        "total_result":str(total) if total is not None else None,
                        "total_result_pct":str(total/net*100) if total is not None and net>0 else None,
                        "market_fx":estimated or any(b.get("market_fx") for b in known),

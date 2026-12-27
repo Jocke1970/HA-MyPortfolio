@@ -116,6 +116,12 @@ class PricingTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(h["points"],[])
         self.assertEqual(h["series"]["estimated"][0]["v"],"13")
 
+    async def test_primary_quote_without_basis_does_not_count_as_basis(self):
+        data=dash([balance("BTC","0.1")],[state("crypto:bitcoin","100","SEK",price_usd="10")])
+        self.assertEqual(data["holdings"][0]["values"]["SEK"],"10.0")
+        self.assertEqual(data["performance_summary"]["SEK"]["basis_count"],0)
+        self.assertEqual(data["performance_summary"]["SEK"]["security_count"],1)
+
     async def test_order_and_removal(self):
         self.cache(timedelta(days=1))
         await self.update(sensor="sensor.test")
@@ -175,6 +181,12 @@ class PricingTest(unittest.IsolatedAsyncioTestCase):
         d=build_dashboard(self.balances,status,[],NOW,args[-1],2,journal)
         await enrich(self.hass,self.store,d,[],NOW)
         perf=d["performance_summary"]["SEK"]
+        # A known cost basis counts even when the primary quote is missing and
+        # the unrealized result comes from a separately labelled fallback.
+        self.assertEqual(perf["basis_count"],1)
+        self.assertIsNone(d["holdings"][0]["cost_basis"]["currencies"]["SEK"]["unrealized"])
+        # No historical FX means the cost basis in USD remains unavailable.
+        self.assertEqual(d["performance_summary"]["USD"]["basis_count"],0)
         for k in ("estimated_result","estimated_pct","estimated_unrealized"):
             self.assertEqual(Decimal(perf[k]),Decimal("8"))
         self.assertIsNone(perf["total_result"])
