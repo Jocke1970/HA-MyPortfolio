@@ -39,7 +39,8 @@ def _nordnet_rows(files):
                      'symbol':security['symbol'] if security else '',
                      'name':security['name'] if security else '',
                      'isin':security['id'].rsplit(':',1)[-1] if security else None,
-                     'fee':sum((abs(Decimal(p['amount'])) for p in e['postings'] if p.get('role')=='fee'),Decimal(0))})
+                     'fee':sum((abs(Decimal(p['amount'])) for p in e['postings'] if p.get('role')=='fee'),Decimal(0)),
+                     'ref':e['external_id'], 'scope':e['scope']})
     return rows
 
 
@@ -143,6 +144,36 @@ def compare(files, broker, timezone_name, journal, fx_path=None):
                          'pp_fee':str(x['fee']) if x else None,
                          'status':'unsupported' if not x else 'unmatched', 'candidates':len(matches),
                          'fx_evidence':fx.get(event_key(e)) if fx is not None else None})
+        # A statement row without a PP candidate can already be in the journal
+        # via a broker import. Never label it as a new/unbooked transaction.
+        broker_source='revolut_trading_csv' if broker=='revolut' else 'nordnet_csv'
+        account_names={a['id']:a['name'] for a in journal['accounts']}
+        known={}
+        reversal_targets={e.get('reverses') for e in journal['events'] if e.get('kind')=='reversal' and e.get('reverses')}
+        for e in journal['events']:
+            if e.get('source')==broker_source:
+                known.setdefault(e.get('external_id'),[]).append(e)
+        booked=[]
+        for y in source:
+            hits=known.get(y.get('ref'),[])
+            if broker=='nordnet':hits=[e for e in hits if e.get('scope')==y.get('scope')]
+            status='not_found'; account=None
+            if len(hits)>1:
+                status='ambiguous'
+            elif len(hits)==1:
+                e=hits[0]
+                try:x=_pp_event(e,assets,currency)
+                except (ValueError,TypeError,KeyError,ArithmeticError):x=None
+                security_ok=(not y['quantity'] or (broker=='nordnet' and any(
+                    p.get('asset')==e.get('scope', '')+':'+str(y.get('isin')) for p in e.get('postings',[])))
+                    or (broker=='revolut' and x and x['symbol'].casefold()==y['symbol'].casefold()))
+                if (x and (x['kind'],x['cash'],x['quantity'])==(y['kind'],y['cash'],y['quantity'])
+                        and x['at']==y['at'] and security_ok):
+                    status='reversed' if event_key(e) in reversal_targets else 'booked'
+                    account=account_names.get(e.get('scope'))
+                else:
+                    status='conflict'
+            booked.append({'status':status,'account':account})
         usage=Counter(i for m in edges for i in m)
         matched=set()
         for row,indices in zip(rows,edges):
@@ -154,6 +185,9 @@ def compare(files, broker, timezone_name, journal, fx_path=None):
                 row['broker_name']=y['name']
                 row['broker_isin']=y['isin']
                 row['broker_fee']=str(y['fee']) if y['fee'] is not None else None
+                row['broker_journal_status']=booked[indices[0]]['status']
+                if row['broker_journal_status']!='not_found':
+                    row['status']='conflict'
                 row['fees_match']=Decimal(row['pp_fee'])==y['fee'] if y['fee'] is not None else None
                 bank=y.get('bank_match')
                 row['bank_match']={k:bank.get(k) for k in ('sek_amount','reference')} if bank else None
@@ -166,8 +200,15 @@ def compare(files, broker, timezone_name, journal, fx_path=None):
             elif indices:
                 row['status']='ambiguous'
         counts=Counter(r['status'] for r in rows)
+        file_rows=[]
+        for i,y in enumerate(source):
+            if i in matched and booked[i]['status']=='not_found':continue
+            file_rows.append({'at':y['at'].isoformat(),'kind':y['kind'],'symbol':y['symbol'],
+                'quantity':str(y['quantity']) if y['quantity'] is not None else None,
+                'amount':str(y['cash']),'currency':currency,'status':booked[i]['status'],
+                'account':booked[i]['account'],'pp_candidate':i in matched})
         return {'schema':1,'broker':broker,'read_only':True,'can_replace':False,'rows':rows,
-                'counts':{k:counts[k] for k in ('candidate','ambiguous','unmatched','unsupported')},
-                'broker_rows':len(source),'broker_unmatched':len(source)-len(matched),
+                'counts':{k:counts[k] for k in ('candidate','ambiguous','conflict','unmatched','unsupported')},
+                'broker_rows':len(source),'broker_unmatched':len(source)-len(matched),'file_rows':file_rows,
                 'fx_evidence_available':fx is not None, 'cross_store_atomic':False,
                 'limitations':['identity_not_verified','fee_breakdown_not_verified','balances_not_reconciled','fx_evidence_not_migrated']}

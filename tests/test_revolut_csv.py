@@ -86,6 +86,26 @@ class CsvTest(unittest.TestCase):
         self.assertEqual(self.run_preview(bank=False)["matched_count"], 3)
         self.assertEqual(self.l.snapshot()["event_count"], 3)
 
+    def test_booked_revolut_event_identifies_legacy_account_without_changing_origin(self):
+        from custom_components.my_portfolio.dashboard import build_dashboard
+        self.pp()
+        before=self.l.snapshot(include_events=True)
+        old=build_dashboard([],{},[],NOW,{},before['event_count'],before)
+        self.assertTrue(all(r.get('broker') is None for r in old['holdings']))
+        extra=TRADES+"2020-01-03T10:00:00Z,DEMO,BUY - MARKET,1,USD 5,USD 5.50,USD,0.1\n"
+        p=self.run_preview(extra,bank=False)
+        self.run_preview(extra,p['preview_token'],True,bank=False)
+        journal=self.l.snapshot(include_events=True)
+        current=build_dashboard([],{},[],NOW,{},journal['event_count'],journal)
+        self.assertTrue(all(r['broker']=='revolut' for r in current['holdings']))
+        self.assertTrue(all(r['origin']=='pp' for r in current['holdings']))
+        self.assertEqual(self.l.snapshot(include_events=True),journal)
+        import copy
+        conflict=copy.deepcopy(journal)
+        conflict['events'].append({**copy.deepcopy(conflict['events'][-1]),'source':'nordnet_csv'})
+        data=build_dashboard([],{},[],NOW,{},conflict['event_count'],conflict)
+        self.assertTrue(all(r.get('broker') is None for r in data['holdings']))
+
     def test_no_bank_inference_from_report_fx(self):
         self.pp();p=self.run_preview(bank=False)
         self.assertEqual(p["flow_matches"],[])

@@ -1,0 +1,7 @@
+# b26 – reviewed broker identification and comparison status
+
+A legacy PP-origin account is displayed under Revolut only when its journal contains a booked Revolut trading CSV event in that same account and all account events have compatible sources and scope. Names alone are not broker evidence. PP origin remains visible, and the journal, account identifiers, fee provenance and FX evidence are not changed. Conflicting or incomplete evidence remains neutral. The dashboard API needs a snapshot including events to make this classification.
+
+The read-only PP comparison also examines statement rows against already-booked broker-source event references. It displays booked, not found by reference, ambiguous, conflicting and reversed statuses, without claiming that no other-source duplicate exists. A statement row that both matches a PP event and has a broker event is flagged as a conflict. For Nordnet, account and ISIN-based asset identity are checked even when an asset has a mapped ticker. Reversals are flagged for review rather than treated as active booking. No migration or replacement is performed.
+
+Acceptance: test a reviewed CSV appended to a PP account, a similarly named but unconfirmed account, conflicting sources, repeated symbols across accounts, a broker row already booked with no PP candidate, a PP/broker duplicate, Nordnet ticker mapping, a reversal and a missing reference. Verify all snapshots, event/FX evidence and totals remain unchanged by comparison. Test the actual account and UI in Home Assistant before promotion.

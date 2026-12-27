@@ -1,13 +1,16 @@
 """Read-only, deliberately conservative migration comparison."""
+from datetime import datetime, timezone
 from tempfile import TemporaryDirectory
 import sqlite3
 import json
 import unittest
 from custom_components.my_portfolio.ledger import Ledger, InvalidJournal
 from custom_components.my_portfolio.legacy_compare import compare
+from custom_components.my_portfolio.nordnet_csv import preview as nordnet_preview
+from custom_components.my_portfolio.revolut_csv import preview as revolut_preview, parse_files, trade_rows
 from custom_components.my_portfolio.historical_fx import HistoricalFX, event_key
 from test_revolut_csv import TRADES, BANK_SEK, BANK_USD, ASSETS, AC, evt, leg
-from test_nordnet_csv import export, BUY, DEPOSIT
+from test_nordnet_csv import export, BUY, DEPOSIT, ISIN, MID
 
 
 class LegacyCompareTest(unittest.TestCase):
@@ -80,6 +83,53 @@ class LegacyCompareTest(unittest.TestCase):
         self.assertIn('identity_not_verified',result['limitations'])
         self.assertEqual(self.book.snapshot(True),before)
         with self.assertRaises(InvalidJournal):compare([export(BUY)],'nordnet','UTC',before)
+
+    def test_broker_row_without_pp_candidate_may_already_be_booked(self):
+        events=[evt('a','deposit','2020-01-01T23:00:00+00:00',[leg('cash:USD','20')]),
+                evt('b','deposit','2020-01-01T23:00:00+00:00',[leg('cash:USD','30')]),
+                evt('c','buy','2020-01-02T10:00:00+00:00',[leg('pp:security','2'),leg('cash:USD','-30'),leg('cash:USD','-1','fee')])]
+        self.book.import_batch({'accounts':[AC],'assets':ASSETS,'events':events})
+        extra=TRADES+"2020-01-03T10:00:00Z,DEMO,BUY - MARKET,1,USD 5,USD 5.50,USD,0.1\n"
+        journal=self.book.snapshot(True)
+        args=(self.book,[extra],'Europe/Stockholm',{}, {'DEMO':{MID}},journal)
+        p=revolut_preview(*args,now=datetime(2026,1,1,tzinfo=timezone.utc))
+        revolut_preview(*args,token=p['preview_token'],reviewed=True,now=datetime(2026,1,1,tzinfo=timezone.utc))
+        journal=self.book.snapshot(True)
+        result=compare([extra],'revolut','Europe/Stockholm',journal)
+        self.assertEqual(result['counts']['candidate'],3)
+        self.assertEqual(result['broker_unmatched'],1)
+        self.assertEqual(len(result['file_rows']),1)
+        self.assertEqual(result['file_rows'][0]['status'],'booked')
+        self.assertEqual(result['file_rows'][0]['account'],AC['name'])
+        self.assertEqual(journal,self.book.snapshot(True))
+
+    def test_already_booked_row_that_also_matches_pp_is_conflict(self):
+        import copy
+        self.book.import_batch({'accounts':[AC],'assets':ASSETS,'events':[
+            evt('a','buy','2020-01-02T10:00:00+00:00',[leg('pp:security','2'),leg('cash:USD','-30'),leg('cash:USD','-1','fee')])]})
+        journal=self.book.snapshot(True)
+        broker=next(t for t in trade_rows(parse_files([TRADES])[0]) if t['kind']=='buy')
+        duplicate=copy.deepcopy(journal['events'][0]);duplicate['source']='revolut_trading_csv'
+        duplicate['external_id']=broker['ref'];duplicate['at']=broker['at'].isoformat()
+        journal['events'].append(duplicate)
+        result=compare([TRADES],'revolut','UTC',journal)
+        self.assertEqual(result['counts']['conflict'],1)
+        self.assertEqual(next(r for r in result['rows'] if r['kind']=='buy')['broker_journal_status'],'booked')
+        self.assertTrue(any(r['pp_candidate'] and r['status']=='booked' for r in result['file_rows']))
+
+    def test_nordnet_booked_reference_survives_ticker_mapping_and_reversal_warning(self):
+        files=[export(BUY,DEPOSIT)];journal=self.book.snapshot(True)
+        args=(self.book,files,{ISIN:MID},{'DEMO':{MID}},journal)
+        p=nordnet_preview(*args)
+        nordnet_preview(*args,token=p['preview_token'],reviewed=True)
+        journal=self.book.snapshot(True)
+        result=compare(files,'nordnet','Europe/Stockholm',journal)
+        self.assertEqual([r['status'] for r in result['file_rows']],['booked','booked'])
+        import copy
+        altered=copy.deepcopy(journal)
+        altered['events'].append({'kind':'reversal','reverses':event_key(journal['events'][0]),'source':'manual','scope':'manual','external_id':'example','at':'2025-01-08T00:00:00+00:00','postings':[]})
+        result=compare(files,'nordnet','Europe/Stockholm',altered)
+        self.assertIn('reversed',[r['status'] for r in result['file_rows']])
 
     def test_invalid_inputs_fail_closed(self):
         with self.assertRaises(InvalidJournal):compare([TRADES],'other','UTC',self.book.snapshot(True))

@@ -171,6 +171,16 @@ def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=
         journal = journal or {}
         pp_accounts = {a["id"]:a["name"] for a in journal.get("accounts",[]) if a["id"].startswith(("pp:","nordnet:")) or a["id"]=="revstock:book"}
         catalog = {a["id"]:a for a in journal.get("assets",[])}
+        # A booked Revolut statement event in a PP-origin account is explicit,
+        # reviewed account linkage. Account names alone are not broker proof.
+        revolut_accounts = set()
+        for account in pp_accounts:
+            entries = [e for e in journal.get("events",[]) if any(p.get("account")==account for p in e.get("postings",[]))]
+            if (any(e.get("source")=="revolut_trading_csv" for e in entries)
+                    and all(e.get("source") in ("portfolio_performance","revolut_trading_csv")
+                            and e.get("scope")==account and e.get("postings")
+                            and all(p.get("account")==account for p in e["postings"]) for e in entries)):
+                revolut_accounts.add(account)
         for b in journal.get("balances",[]):
             if b["account"] not in pp_accounts or b["asset"] not in catalog:
                 continue
@@ -186,6 +196,7 @@ def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=
                 prices[target]=decimal_string(p)
                 values[target]=decimal_string(p*units) if p is not None else None
             rows.append({"key":b["account"]+":"+b["asset"],"account":pp_accounts[b["account"]],"origin":"pp" if b["account"].startswith("pp:") else ("nordnet" if b["account"].startswith("nordnet:") else "revstock"),
+                         "broker":"revolut" if b["account"] in revolut_accounts else None,
                          "symbol":symbol,"name":a["name"],"kind":kind,"instrument_id":instrument,
                          "quantity":str(units),"available":str(units) if kind=="cash" else None,"reserved":None,
                          "quote_status":q["status"],"quote_at":q.get("observed_at"),"quote_session":q.get("session"),

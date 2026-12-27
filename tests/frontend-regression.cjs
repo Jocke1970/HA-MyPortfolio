@@ -290,6 +290,8 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  await audit._compareLegacy();const auditHtml=audit._legacyComparisonPanel();
  assert.match(auditHtml,/Skrivskyddad jämförelse/);assert.match(auditHtml,/Möjlig matchning/);
  assert.match(auditHtml,/Avgift kan inte jämföras/);assert.doesNotMatch(auditHtml,/data-act="csvcommit"/);
+ audit._legacyComparison.file_rows=[{at:when,kind:"buy",symbol:"DEMO",amount:"5",currency:"USD",quantity:"1",status:"booked",account:"Demo account",pp_candidate:false}];
+ assert.match(audit._legacyComparisonPanel(),/Redan bokförd/);assert.match(audit._legacyComparisonPanel(),/Demo account/);
  audit._resetCsv();assert.equal(audit._legacyComparison,null);
  // Cash is separate from securities, while valuation and allocation still include it.
  const split=new Card();split.setConfig({language:"sv"});
@@ -322,6 +324,11 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(accHtml,/Innehav · 4/);assert.match(accHtml,/nordnet.webp/);assert.match(accHtml,/revolut.svg/);
  assert.equal((accHtml.match(/<b>Shared equity<\/b>/g)||[]).length,3);assert.match(accHtml,/Old broker label/);
  assert.equal(byAccount._accountGroup(aLegacy),"legacy");
+ const confirmed={...aLegacy,broker:"revolut",account:"Legacy account"};
+ assert.equal(byAccount._accountGroup(confirmed),"revolut");
+ assert.match(byAccount._accountBadge(confirmed),/revolut.svg/);
+ assert.match(byAccount._accountBadge(confirmed),/kontots ursprung PP/);
+ assert.equal(byAccount._accountGroup({...aLegacy,account:"Revolut USD"}),"legacy");
  byAccount._click({target:{closest:()=>({dataset:{act:"accountfilter",value:"nordnet"}})}});accHtml=byAccount.shadowRoot.innerHTML;
  assert.match(accHtml,/Innehav · 1/);assert.match(accHtml,/Nordnet · …1234/);assert.doesNotMatch(accHtml,/Old broker label/);
  assert.match(accHtml,/Sammanfattningen visar hela portföljen/);assert.match(accHtml,/400,00/);
