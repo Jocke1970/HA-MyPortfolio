@@ -225,14 +225,14 @@ def summarize(data):
         if count!=len(rows) or not data["balances_available"] or data["balances_stale"]:
             continue
         t["estimated_value"] = decimal_string(amount)
+        pnl = [number(r.get("fallback",{}).get(c,{}).get("unrealized") if r["values"][c] is None
+                      else (r.get("cost_basis") or {}).get("currencies",{}).get(c,{}).get("unrealized"))
+               for r in rows if r["kind"]!="cash"]
+        if perf.get("scope_complete") and pnl and None not in pnl:
+            perf["estimated_unrealized"] = decimal_string(sum(pnl))
         net = number(perf.get("net_invested"))
         if net is None or not perf["cash_flow_complete"]:
             continue
         perf["estimated_result"] = decimal_string(amount-net)
         if net>0:
             perf["estimated_pct"] = decimal_string((amount-net)*100/net)
-        pnl = [number(r.get("fallback",{}).get(c,{}).get("unrealized") if r["values"][c] is None
-                      else (r.get("cost_basis") or {}).get("currencies",{}).get(c,{}).get("unrealized"))
-               for r in rows if r["kind"]!="cash"]
-        if pnl and None not in pnl:
-            perf["estimated_unrealized"] = decimal_string(sum(pnl))

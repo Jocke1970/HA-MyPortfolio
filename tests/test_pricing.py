@@ -14,13 +14,33 @@ from types import ModuleType
 
 from custom_components.my_portfolio.dashboard import build_dashboard, Valuations
 from custom_components.my_portfolio.ledger import Ledger, InvalidJournal
-from custom_components.my_portfolio.pricing import configure, enrich, settings, sensor_quote, market_insights_quote, apply
+from custom_components.my_portfolio.pricing import configure, enrich, settings, sensor_quote, market_insights_quote, apply, summarize
 from custom_components.my_portfolio.revx_import import preview
 from test_b7 import evidence
 from test_dashboard import NOW, state, balance, dash
 
 
 class PricingTest(unittest.IsolatedAsyncioTestCase):
+    def test_estimated_unrealized_does_not_depend_on_cash_flow_conversion(self):
+        def case(scope=True, missing_basis=False):
+            currencies=("SEK","USD")
+            data={"totals":{c:{"priced_count":1,"priced_subtotal":"100"} for c in currencies},
+                  "performance_summary":{c:{"scope_complete":scope,"net_invested":None,"cash_flow_complete":False} for c in currencies},
+                  "holdings":[{"kind":"equity","values":{c:None for c in currencies},
+                               "fallback":{c:{"value":"110","unrealized":None if missing_basis else "10"} for c in currencies}}],
+                  "balances_available":True,"balances_stale":False}
+            # One fallback replaces the missing quote, with no other holdings.
+            for c in currencies:
+                data["totals"][c]["priced_count"]=0
+                data["totals"][c]["priced_subtotal"]="0"
+            summarize(data)
+            return data["performance_summary"]["USD"]
+        result=case()
+        self.assertEqual(Decimal(result["estimated_unrealized"]),Decimal("10"))
+        self.assertNotIn("estimated_result",result)
+        self.assertNotIn("estimated_unrealized",case(scope=False))
+        self.assertNotIn("estimated_unrealized",case(missing_basis=True))
+
     def setUp(self):
         tmp=TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
