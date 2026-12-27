@@ -52,6 +52,13 @@ class NordnetTest(unittest.TestCase):
         self.assertEqual(self.book.snapshot()["event_count"],3)
         self.assertRaises(InvalidJournal,check_overlap,j["events"],j["events"])
 
+    def test_unmapped_usd_instrument_keeps_isin_available_for_review(self):
+        p=preview(self.book,[export(BUY,DEPOSIT)],{}, {}, self.book.snapshot(True))
+        self.assertEqual(p["choices"][ISIN]["name"],"Demo")
+        self.assertEqual(p["choices"][ISIN]["currency"],"USD")
+        self.assertEqual(p["choices"][ISIN]["options"],[])
+        self.assertEqual(self.book.snapshot()["event_count"],0)
+
     def test_invalid(self):
         for bad in [BUY.replace("46,99","46,98"), BUY.replace("KÖPT","OKÄND"),
                     BUY.replace("111111","222222"), BUY.replace("|||2|46","|||1|46"),

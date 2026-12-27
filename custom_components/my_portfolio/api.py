@@ -11,7 +11,6 @@ from .providers.market_insights_bridge import snapshot
 from .reconciliation import compare_balances
 from .revolut_inbox import fee_diagnostics
 from .dashboard import build_dashboard, market_states
-from .pp_import import preview as pp_preview
 from .revx_import import preview as revx_import_preview
 from .historical_fx import mi_path
 from .revolut_csv import preview as csv_preview
@@ -146,24 +145,6 @@ class PortfolioView(HomeAssistantView):
             body = await request.json()
             if not isinstance(body, dict) or set(body) != {"action", "data"}:
                 raise InvalidJournal("Expected action and data")
-            if body["action"] in ("pp_preview","pp_commit"):
-                d=body["data"]
-                expected={"xml","timezone","mappings"} | ({"preview_token"} if body["action"]=="pp_commit" else set())
-                if not isinstance(d,dict) or set(d)!=expected or (body["action"]=="pp_commit" and not isinstance(d["preview_token"],str)):
-                    raise InvalidJournal("Invalid PP import request")
-                # Suggestions are exact ticker/currency matches, never automatic mappings.
-                states=market_states(hass)
-                if not isinstance(d["mappings"],dict):
-                    raise InvalidJournal("Invalid market mappings")
-                available_ids={s.attributes.get("instrument_id") for _,s in states if isinstance(s.attributes.get("instrument_id"),str)}
-                if any(not isinstance(v,str) or v not in available_ids for v in d["mappings"].values()):
-                    raise InvalidJournal("Mapping is not an existing MarketInsights instrument")
-                result=await hass.async_add_executor_job(pp_preview,ledger,d["xml"],d["timezone"],d["mappings"],d.get("preview_token"))
-                for sec in result["securities"]:
-                    sec["market_candidates"]=sorted({s.attributes["instrument_id"] for _,s in states
-                        if isinstance(s.attributes.get("instrument_id"),str) and s.attributes["instrument_id"].startswith("equity:")
-                        and s.attributes.get("symbol")==sec["symbol"] and s.attributes.get("unit_of_measurement")==sec["currency"]})
-                return self._response(result)
             if request.content_length > 524288:
                 raise InvalidJournal("Expected bounded JSON request")
             if body["action"]=="yahoo_preview":

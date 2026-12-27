@@ -172,15 +172,7 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  await card._manual();assert(!calls.some(x=>x[0]==="POST"));
  card._data.totals.USD={complete:false,value:null,priced_subtotal:null,priced_count:0,holding_count:1};card._render();
  assert.match(card.shadowRoot.innerHTML,/Värderat delbelopp/);
- card._importTab="pp";card._ppOpen=true;card._ppXml="<client/>";card._ppFilename="test.xml";
- card._ppPreview={preview_token:"opaque",new_count:1,duplicate_count:0,skipped_accounts:1,accounts:[{}],securities:[],events:[]};
- card._ppReviewed=false;card._render();
- assert.match(card.shadowRoot.innerHTML,/data-act="ppcommit" disabled/);
- await card._previewPP(true);assert(!calls.some(x=>x[0]==="POST"));
- card._ppReviewed=true;card._hass.callApi=async(method,path,body)=>{calls.push([method,path,body]);return method==="POST"?{new_count:1,duplicate_count:0}:data;};
- await card._previewPP(true);
- assert(calls.some(x=>x[2]?.action==="pp_commit"&&x[2].data.preview_token==="opaque"));
- assert.equal(card._ppXml,null);
+ card._importsOpen=true;card._render();assert.doesNotMatch(card.shadowRoot.innerHTML,/Portfolio Performance · Import/);
  // Reviewed Easy Stock daily history is shown in its own currency, with date-only labels.
  const dailyCard=new Card();dailyCard.setConfig({language:"sv"});dailyCard._currency="SEK";dailyCard._assetPeriod="7D";
  const dailyRow={...row,name:"Demo",symbol:"DEMO",kind:"equity",key:"demo",instrument_id:"equity:XNYS:DEMO",
@@ -268,5 +260,29 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  conflict._instrumentDraft.searched=JSON.stringify(conflict._instrumentMetadata());
  let writes=0;conflict._hass={callApi:async(method,url)=>{if(method==="POST")writes++;return {revision:1,instruments:[{...conflict._instrumentMetadata(),name:"Different"}]};}};
  await conflict._saveInstrument();assert.equal(writes,0);assert(conflict._instrumentDraft.message);
+ // Nordnet starts with the CSV ISIN and needs an explicitly reviewed ticker.
+ const nord=new Card();nord.setConfig({language:"sv"});nord._csvFiles=["Id\tBokföringsdag synthetic"];
+ nord._csvPreview={nordnet:true,choices:{US0000000001:{name:"Demo",currency:"USD",symbol:null,options:[]}},rows:[],flow_matches:[]};
+ nord._click({target:{closest:()=>({dataset:{act:"nordnetinstrument",value:"US0000000001"}})}});
+ assert.equal(nord._instrumentDraft.isin,"US0000000001");
+ assert.match(nord._instrumentPanel("US0000000001","nordnet"),/readonly/);
+ await nord._change({target:{dataset:{instrument:"ticker"},value:"DEMO"}});
+ await nord._change({target:{dataset:{instrument:"mic"},value:"XNAS"}});
+ assert.equal(nord._instrumentMetadata().isin,"US0000000001");
+ let nordCalls=[];nord._hass={callApi:async(method,url,body)=>{
+   nordCalls.push({method,url,body});
+   if(url.endsWith("myportfolio_candidates"))return {candidates:[candidate]};
+   if(url.endsWith("myportfolio_registry")&&method==="GET")return {revision:0,instruments:[]};
+   if(url.endsWith("myportfolio_registry")&&method==="POST")return {revision:1};
+   if(url.includes("myportfolio_sources?")&&method==="GET")return {registry_revision:1,binding_revision:0,status:"unbound"};
+   if(url.endsWith("myportfolio_sources")&&method==="POST")return {changed:true};
+   if(url==="my_portfolio"&&body.action==="nordnet_csv_preview")return {nordnet:true,choices:{},rows:[],flow_matches:[]};
+   throw Error("unexpected API");
+ }};
+ await nord._searchInstrument();await nord._change({target:{dataset:{instrument:"entity"},value:"sensor.demo"}});
+ await nord._change({target:{dataset:{instrument:"review"},checked:true}});await nord._saveInstrument();
+ assert.equal(nordCalls.find(x=>x.url.endsWith("myportfolio_registry")&&x.method==="POST").body.instrument.isin,"US0000000001");
+ assert.equal(nordCalls.find(x=>x.body?.action==="nordnet_csv_preview").body.data.mappings.US0000000001,"equity:XNAS:DEMO");
+ assert(!nordCalls.some(x=>x.body?.action==="nordnet_csv_commit"));
  console.log("Frontend regression: currency, escaped content, chart, expansion, cooldown, missing valuation OK");
 })().catch(e=>{console.error(e);process.exitCode=1;});

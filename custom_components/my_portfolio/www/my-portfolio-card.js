@@ -1,7 +1,7 @@
-/* HA-MyPortfolio Premium b20. No third-party scripts or client-side credentials. */
+/* HA-MyPortfolio Premium b21. No third-party scripts or client-side credentials. */
 (() => {
   "use strict";
-  const VERSION = "2026.12.0b20";
+  const VERSION = "2026.12.0b21";
   // Reference sessions copied from HA-MarketInsights, exchange_calendars 4.13.4, 2026–2027.
   const US_SESSIONS = [[29456070,29456460],[29460390,29460780],[29461830,29462220],[29463270,29463660],[29464710,29465100],[29466150,29466540],[29470470,29470860],[29471910,29472300],[29473350,29473740],[29474790,29475180],[29476230,29476620],[29481990,29482380],[29483430,29483820],[29484870,29485260],[29486310,29486700],[29490630,29491020],[29492070,29492460],[29493510,29493900],[29494950,29495340],[29496390,29496780],[29500710,29501100],[29502150,29502540],[29503590,29503980],[29505030,29505420],[29506470,29506860],[29510790,29511180],[29512230,29512620],[29513670,29514060],[29515110,29515500],[29516550,29516940],[29522310,29522700],[29523750,29524140],[29525190,29525580],[29526630,29527020],[29530950,29531340],[29532390,29532780],[29533830,29534220],[29535270,29535660],[29536710,29537100],[29541030,29541420],[29542470,29542860],[29543910,29544300],[29545350,29545740],[29546790,29547180],[29551050,29551440],[29552490,29552880],[29553930,29554320],[29555370,29555760],[29556810,29557200],[29561130,29561520],[29562570,29562960],[29564010,29564400],[29565450,29565840],[29566890,29567280],[29571210,29571600],[29572650,29573040],[29574090,29574480],[29575530,29575920],[29576970,29577360],[29581290,29581680],[29582730,29583120],[29584170,29584560],[29585610,29586000],[29591370,29591760],[29592810,29593200],[29594250,29594640],[29595690,29596080],[29597130,29597520],[29601450,29601840],[29602890,29603280],[29604330,29604720],[29605770,29606160],[29607210,29607600],[29611530,29611920],[29612970,29613360],[29614410,29614800],[29615850,29616240],[29617290,29617680],[29621610,29622000],[29623050,29623440],[29624490,29624880],[29625930,29626320],[29627370,29627760],[29631690,29632080],[29633130,29633520],[29634570,29634960],[29636010,29636400],[29637450,29637840],[29641770,29642160],[29643210,29643600],[29644650,29645040],[29646090,29646480],[29647530,29647920],[29651850,29652240],[29653290,29653680],[29654730,29655120],[29656170,29656560],[29657610,29658000],[29663370,29663760],[29664810,29665200],[29666250,29666640],[29667690,29668080],[29672010,29672400],[29673450,29673840],[29674890,29675280],[29676330,29676720],[29677770,29678160],[29682090,29682480],[29683530,29683920],[29684970,29685360],[29686410,29686800],[29687850,29688240],[29692170,29692560],[29693610,29694000],[29695050,29695440],[29696490,29696880],[29702250,29702640],[29703690,29704080],[29705130,29705520],[29706570,29706960],[29708010,29708400],[29712330,29712720],[29713770,29714160],[29715210,29715600],[29716650,29717040],[29722410,29722800],[29723850,29724240],[29725290,29725680],[29726730,29727120],[29728170,29728560],[29732490,29732880],[29733930,29734320],[29735370,29735760],[29736810,29737200],[29738250,29738640],[29742570,29742960],[29744010,29744400],[29745450,29745840],[29746890,29747280],[29748330,29748720],[29752650,29753040],[29754090,29754480],[29755530,29755920],[29756970,29757360],[29758410,29758800],[29762730,29763120],[29764170,29764560],[29765610,29766000],[29767050,29767440],[29768490,29768880],[29772810,29773200],[29774250,29774640],[29775690,29776080],[29777130,29777520],[29778570,29778960],[29782890,29783280],[29784330,29784720],[29785770,29786160],[29787210,29787600],[29788650,29789040],[29792970,29793360],[29794410,29794800],[29795850,29796240],[29797290,29797680],[29798730,29799120],[29803050,29803440],[29804490,29804880],[29805930,29806320],[29807370,29807760],[29808810,29809200],[29814570,29814960],[29816010,29816400],[29817450,29817840],[29818890,29819280],[29823210,29823600],[29824650,29825040],[29826090,29826480],[29827530,29827920],[29828970,29829360],[29833290,29833680],[29834730,29835120],[29836170,29836560],[29837610,29838000],[29839050,29839440],[29843370,29843760],[29844810,29845200],[29846250,29846640],[29847690,29848080],[29849130,29849520],[29853450,29853840],[29854890,29855280],[29856330,29856720],[29857770,29858160],[29859210,29859600],[29863530,29863920],[29864970,29865360],[29866410,29866800],[29867850,29868240],[29869290,29869680],[29873610,29874000],[29875050,29875440],[29876490,29876880],[29877930,29878320],[29879370,29879760],[29883690,29884080],[29885130,29885520],[29886570,29886960],[29888010,29888400],[29889450,29889840],[29893830,29894220],[29895270,29895660],[29896710,29897100],[29898150,29898540],[29899590,29899980],[29903910,29904300],[29905350,29905740],[29906790,29907180],[29908230,29908620],[29909670,29910060],[29913990,29914380],[29915430,29915820],[29916870,29917260],[29918310,29918700],[29919750,29920140],[29924070,29924460],[29925510,29925900],[29926950,29927340],[29929830,29930040],[29934150,29934540],[29935590,29935980],[29937030,29937420],[29938470,29938860],[29939910,29940300],[29944230,29944620],[29945670,29946060],[29947110,29947500],[29948550,29948940],[29949990,29950380],[29954310,29954700],[29955750,29956140],[29957190,29957580],[29958630,29959020],[29960070,29960460],[29964390,29964780],[29965830,29966220],[29967270,29967660],[29968710,29968920],[29974470,29974860],[29975910,29976300],[29977350,29977740],[29978790,29979180],[29984550,29984940],[29985990,29986380],[29987430,29987820],[29988870,29989260],[29990310,29990700],[29994630,29995020],[29996070,29996460],[29997510,29997900],[29998950,29999340],[30000390,30000780],[30006150,30006540],[30007590,30007980],[30009030,30009420],[30010470,30010860],[30014790,30015180],[30016230,30016620],[30017670,30018060],[30019110,30019500],[30020550,30020940],[30024870,30025260],[30026310,30026700],[30027750,30028140],[30029190,30029580],[30030630,30031020],[30034950,30035340],[30036390,30036780],[30037830,30038220],[30039270,30039660],[30040710,30041100],[30046470,30046860],[30047910,30048300],[30049350,30049740],[30050790,30051180],[30055110,30055500],[30056550,30056940],[30057990,30058380],[30059430,30059820],[30060870,30061260],[30065190,30065580],[30066630,30067020],[30068070,30068460],[30069510,30069900],[30070950,30071340],[30075270,30075660],[30076710,30077100],[30078150,30078540],[30079590,30079980],[30081030,30081420],[30085290,30085680],[30086730,30087120],[30088170,30088560],[30089610,30090000],[30091050,30091440],[30095370,30095760],[30096810,30097200],[30098250,30098640],[30099690,30100080],[30105450,30105840],[30106890,30107280],[30108330,30108720],[30109770,30110160],[30111210,30111600],[30115530,30115920],[30116970,30117360],[30118410,30118800],[30119850,30120240],[30121290,30121680],[30125610,30126000],[30127050,30127440],[30128490,30128880],[30129930,30130320],[30131370,30131760],[30135690,30136080],[30137130,30137520],[30138570,30138960],[30140010,30140400],[30141450,30141840],[30145770,30146160],[30147210,30147600],[30148650,30149040],[30150090,30150480],[30151530,30151920],[30155850,30156240],[30157290,30157680],[30158730,30159120],[30160170,30160560],[30161610,30162000],[30165930,30166320],[30167370,30167760],[30168810,30169200],[30170250,30170640],[30171690,30172080],[30176010,30176400],[30177450,30177840],[30178890,30179280],[30180330,30180720],[30181770,30182160],[30186090,30186480],[30187530,30187920],[30188970,30189360],[30190410,30190800],[30191850,30192240],[30197610,30198000],[30199050,30199440],[30200490,30200880],[30201930,30202320],[30206250,30206640],[30207690,30208080],[30209130,30209520],[30210570,30210960],[30212010,30212400],[30216330,30216720],[30217770,30218160],[30219210,30219600],[30220650,30221040],[30226410,30226800],[30227850,30228240],[30229290,30229680],[30230730,30231120],[30232170,30232560],[30236490,30236880],[30237930,30238320],[30239370,30239760],[30240810,30241200],[30242250,30242640],[30248010,30248400],[30249450,30249840],[30250890,30251280],[30252330,30252720],[30256650,30257040],[30258090,30258480],[30259530,30259920],[30260970,30261360],[30262410,30262800],[30266730,30267120],[30268170,30268560],[30269610,30270000],[30271050,30271440],[30272490,30272880],[30276810,30277200],[30278250,30278640],[30279690,30280080],[30281130,30281520],[30282570,30282960],[30286890,30287280],[30288330,30288720],[30289770,30290160],[30291210,30291600],[30292650,30293040],[30296970,30297360],[30298410,30298800],[30299850,30300240],[30301290,30301680],[30302730,30303120],[30307050,30307440],[30308490,30308880],[30309930,30310320],[30311370,30311760],[30312810,30313200],[30317130,30317520],[30318570,30318960],[30320010,30320400],[30321450,30321840],[30322890,30323280],[30327210,30327600],[30328650,30329040],[30330090,30330480],[30331530,30331920],[30332970,30333360],[30338730,30339120],[30340170,30340560],[30341610,30342000],[30343050,30343440],[30347370,30347760],[30348810,30349200],[30350250,30350640],[30351690,30352080],[30353130,30353520],[30357450,30357840],[30358890,30359280],[30360330,30360720],[30361770,30362160],[30363210,30363600],[30367530,30367920],[30368970,30369360],[30370410,30370800],[30371850,30372240],[30373290,30373680],[30377610,30378000],[30379050,30379440],[30380490,30380880],[30381930,30382320],[30383370,30383760],[30387690,30388080],[30389130,30389520],[30390570,30390960],[30392010,30392400],[30393450,30393840],[30397770,30398160],[30399210,30399600],[30400650,30401040],[30402090,30402480],[30403530,30403920],[30407850,30408240],[30409290,30409680],[30410730,30411120],[30412170,30412560],[30413610,30414000],[30417930,30418320],[30419370,30419760],[30420810,30421200],[30422250,30422640],[30423690,30424080],[30428070,30428460],[30429510,30429900],[30430950,30431340],[30432390,30432780],[30433830,30434220],[30438150,30438540],[30439590,30439980],[30441030,30441420],[30442470,30442860],[30443910,30444300],[30448230,30448620],[30449670,30450060],[30451110,30451500],[30453990,30454200],[30458310,30458700],[30459750,30460140],[30461190,30461580],[30462630,30463020],[30464070,30464460],[30468390,30468780],[30469830,30470220],[30471270,30471660],[30472710,30473100],[30474150,30474540],[30478470,30478860],[30479910,30480300],[30481350,30481740],[30482790,30483180],[30484230,30484620],[30488550,30488940],[30489990,30490380],[30491430,30491820],[30492870,30493260],[30498630,30499020],[30500070,30500460],[30501510,30501900],[30502950,30503340],[30504390,30504780]];
   const PERIODS = ["24H","7D","30D","90D","YTD","1Y","ALL"];
@@ -125,7 +125,7 @@
     constructor() {
       super(); this.attachShadow({mode:"open"}); this._period="7D"; this._historyGroup="all"; this._assetPeriod="7D";
       this._currency="SEK"; this._expanded=null; this._showSmall=false; this._showAllocation=true; this._showTransactions=false;
-      this._filter="all"; this._ppOpen=false; this._ppXml=null; this._ppTimezone="Europe/Stockholm"; this._ppMappings={}; this._ppPreview=null; this._ppBusy=false; this._ppReviewed=false; this._ppMessage="";
+      this._filter="all";
       this._revxOpen=false;this._revxPreview=null;this._revxReviewed=false;this._revxBusy=false;this._revxMessage="";
       this._flowOpen=false;this._flowDrafts=new Map();this._flowMessage="";this._flowBusy=false;
       this._importTab=null;this._yahooOpen=false;this._yahooReviewed=false;this._yahooDirty=false;this._yahooMappings={};this._yahooPreview=null;this._yahooBusy=false;this._yahooError="";this._importsOpen=false;this._referenceOpen=false;this._referenceDrafts=new Map();this._referenceBusy=false;this._referenceMessage="";this._csvReading=false;this._csvOpen=false;this._csvFiles=[];this._csvNames=[];this._csvPreview=null;this._csvReviewed=false;this._csvBusy=false;this._csvMessage="";this._csvTimezone="Europe/Stockholm";this._nordnetMappings={};this._revolutMappings={};this._instrumentDraft=null;
@@ -255,11 +255,11 @@
       if(action==="small")this._showSmall=!this._showSmall;
       if(action==="allocation")this._showAllocation=!this._showAllocation;
       if(action==="transactions"){this._showTransactions=!this._showTransactions;if(this._showTransactions)this._loadTx(0);}
-      if(action==="importtab"&&["flows","references","revx","csv","pp","yahoo"].includes(v)){
+      if(action==="importtab"&&["flows","references","revx","csv","yahoo"].includes(v)){
         this._importTab=this._importTab===v?null:v;
         this._flowOpen=this._importTab==="flows";this._referenceOpen=this._importTab==="references";
         this._revxOpen=this._importTab==="revx";this._csvOpen=this._importTab==="csv";
-        this._ppOpen=this._importTab==="pp";this._yahooOpen=this._importTab==="yahoo";
+        this._yahooOpen=this._importTab==="yahoo";
         if(this._yahooOpen&&!this._yahooPreview)this._previewYahoo();
       }
       if(action==="yahoopreview")this._previewYahoo();
@@ -277,14 +277,14 @@
       if(action==="instrumentstart"&&!this._csvBusy&&(this._csvPreview?.unresolved||[]).includes(v)){
         this._instrumentDraft={ticker:v,name:v,mic:"",isin:"",candidates:null,entity:"",reviewed:false,message:""};
       }
+      if(action==="nordnetinstrument"&&!this._csvBusy&&this._csvPreview?.nordnet&&this._csvPreview.choices?.[v]){
+        const a=this._csvPreview.choices[v];this._instrumentDraft={mode:"nordnet",id:v,ticker:a.symbol||"",name:a.name,mic:"",isin:v,candidates:null,entity:"",reviewed:false,message:""};
+      }
       if(action==="instrumentsearch")this._searchInstrument();
       if(action==="instrumentsave")this._saveInstrument();
       if(action==="instrumentcancel"&&!this._csvBusy)this._instrumentDraft=null;
       if(action==="retry")this._load();
       if(action==="filter"){this._filter=v;this._expanded=null;}
-      if(action==="pp")this._ppOpen=!this._ppOpen;
-      if(action==="pppreview")this._previewPP(false);
-      if(action==="ppcommit"&&this._ppReviewed)this._previewPP(true);
       if(action==="manual")this._manual();
       if(action==="revx")this._revxOpen=!this._revxOpen;
       if(action==="flows")this._flowOpen=!this._flowOpen;
@@ -299,7 +299,7 @@
         const d=this._instrumentDraft,field=el.dataset.instrument;
         if(field==="review")d.reviewed=el.checked;
         else if(field==="entity"){d.entity=el.value;d.reviewed=false;}
-        else if(["name","mic","isin"].includes(field)){d[field]=el.value.trim();d.candidates=null;d.entity="";d.reviewed=false;d.message="";}
+        else if(["name","mic","isin","ticker"].includes(field)){d[field]=el.value.trim();d.candidates=null;d.entity="";d.reviewed=false;d.message="";}
         this._render();return;
       }
       if(el.dataset.price)return this._priceInput(el);
@@ -337,25 +337,6 @@
       if(el.dataset.csv==="tz"){this._csvTimezone=el.value;this._csvPreview=null;this._csvReviewed=false;this._render();return;}
       if(el.dataset.csv==="review"){this._csvReviewed=el.checked;this._render();return;}
       if(el.dataset.revx==="review"){this._revxReviewed=el.checked;this._render();return;}
-      if(el.dataset.pp==="file"){
-        const f=el.files?.[0];this._ppPreview=null;this._ppReviewed=false;this._ppMappings={};this._ppMessage="";
-        if(!f||f.size>8*1024*1024){this._ppXml=null;this._ppMessage="Invalid file / för stor fil";this._render();return;}
-        this._ppXml=await f.text();this._ppFilename=f.name;this._render();
-      }else if(el.dataset.pp==="tz"){this._ppTimezone=el.value;this._ppPreview=null;this._ppReviewed=false;this._render();}
-      else if(el.dataset.pp==="map"){if(el.value)this._ppMappings[el.dataset.security]=el.value;else delete this._ppMappings[el.dataset.security];this._ppReviewed=false;this._ppPreview=null;await this._previewPP(false);}
-      else if(el.dataset.pp==="review"){this._ppReviewed=el.checked;this._render();}
-    }
-    async _previewPP(commit){
-      if(this._ppBusy||!this._ppXml||!this._hass||commit&&(!this._ppReviewed||!this._ppPreview))return;
-      this._ppBusy=true;this._ppMessage="";this._render();
-      try{
-        const data={xml:this._ppXml,timezone:this._ppTimezone,mappings:this._ppMappings};
-        if(commit)data.preview_token=this._ppPreview.preview_token;
-        const result=await this._hass.callApi("POST","my_portfolio",{action:commit?"pp_commit":"pp_preview",data});
-        if(commit){this._ppMessage=this._lang==="sv"?"Import klar: "+result.new_count+" nya, "+result.duplicate_count+" dubbletter.":"Import complete: "+result.new_count+" new, "+result.duplicate_count+" duplicates.";this._ppPreview=null;this._ppXml=null;this._ppReviewed=false;await this._load();}
-        else{this._ppPreview=result;this._ppReviewed=false;}
-      }catch(e){this._ppMessage=(this._lang==="sv"?"Import stoppad: ":"Import stopped: ")+this._errorText(e);}
-      finally{this._ppBusy=false;this._render();}
     }
     _kind(k){return (this._lang==="sv"?{deposit:"Insättning",withdrawal:"Uttag",buy:"Köp",sell:"Sälj",fee:"Avgift",tax:"Skatt",dividend:"Utdelning",fx:"Valutaväxling",transfer:"Överföring",reversal:"Korrigering",principal:"Belopp",matched:"Matchad",new:"Ny"}:{deposit:"Deposit",withdrawal:"Withdrawal",buy:"Buy",sell:"Sell",fee:"Fee",tax:"Tax",dividend:"Dividend",fx:"Currency exchange",transfer:"Transfer",reversal:"Correction",principal:"Amount",matched:"Matched",new:"New"})[k]||k;}
     _errorText(e){
@@ -434,14 +415,15 @@
       }catch(e){this._csvPreview=null;this._csvMessage=(this._lang==="sv"?"Import stoppad: ":"Import blocked: ")+this._errorText(e);}
       finally{this._csvBusy=false;this._csvReviewed=false;this._render();}
     }
+    _instrumentInPreview(d){return d?.mode==="nordnet"?!!(this._csvPreview?.nordnet&&this._csvPreview.choices?.[d.id]):(this._csvPreview?.unresolved||[]).includes(d?.ticker);}
     _instrumentMetadata(){
       const d=this._instrumentDraft;
-      if(!d||!/^[-A-Za-z0-9.]{1,40}$/.test(d.ticker)||!/^[A-Z0-9]{4}$/.test(d.mic)||!d.name||d.name.length>120||d.isin&&!/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(d.isin))return null;
+      if(!d||(d.mode==="nordnet"&&d.isin!==d.id)||!/^[-A-Za-z0-9.]{1,40}$/.test(d.ticker)||!/^[A-Z0-9]{4}$/.test(d.mic)||!d.name||d.name.length>120||d.isin&&!/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(d.isin))return null;
       return {instrument_id:`equity:${d.mic}:${d.ticker}`,kind:"equity",symbol:d.ticker,name:d.name,currency:"USD",exchange_mic:d.mic,isin:d.isin||null,provider_symbol:d.ticker,source:"easy_stock",active:true};
     }
     async _searchInstrument(){
       const d=this._instrumentDraft,item=this._instrumentMetadata();
-      if(this._csvBusy||!d||!item||!(this._csvPreview?.unresolved||[]).includes(d.ticker))return;
+      if(this._csvBusy||!d||!item||!this._instrumentInPreview(d))return;
       this._csvBusy=true;d.candidates=null;d.entity="";d.reviewed=false;d.message="";this._render();
       try{
         const result=await this._hass.callApi("POST","market_insights/myportfolio_candidates",{instrument:item});
@@ -452,7 +434,7 @@
     }
     async _saveInstrument(){
       const d=this._instrumentDraft,item=this._instrumentMetadata();
-      if(this._csvBusy||!d||!item||!d.reviewed||d.searched!==JSON.stringify(item)||!(this._csvPreview?.unresolved||[]).includes(d.ticker))return;
+      if(this._csvBusy||!d||!item||!d.reviewed||d.searched!==JSON.stringify(item)||!this._instrumentInPreview(d))return;
       const candidate=(d.candidates||[]).find(x=>x.entity_id===d.entity);
       if(!candidate||candidate.quote_status!=="fresh"||candidate.currency?.status!=="matches"||["isin","exchange_mic","instrument_type"].some(k=>candidate[k]?.status==="conflict"))return;
       this._csvBusy=true;d.message="";let registered=false;this._render();
@@ -473,24 +455,25 @@
         }else{
           await this._hass.callApi("POST","market_insights/myportfolio_sources",{instrument_id:item.instrument_id,entity_id:d.entity,expected_registry_revision:revision,expected_binding_revision:source.binding_revision,reviewed:true});
         }
-        this._revolutMappings[d.ticker]=item.instrument_id;this._instrumentDraft=null;this._csvReviewed=false;this._csvPreview=null;
+        if(d.mode==="nordnet")this._nordnetMappings[d.id]=item.instrument_id;else this._revolutMappings[d.ticker]=item.instrument_id;this._instrumentDraft=null;this._csvReviewed=false;this._csvPreview=null;
       }catch(e){
         d.reviewed=false;d.message=(registered?(this._lang==="sv"?"Instrumentet registrerades, men kopplingen blev inte klar. Försök igen: ":"Instrument registered, but binding failed. Retry: "):(this._lang==="sv"?"Kopplingen kunde inte sparas: ":"Could not save binding: "))+this._errorText(e);
       }finally{this._csvBusy=false;this._render();}
       if(!this._instrumentDraft)await this._reviewCsv(false);
     }
-    _instrumentPanel(ticker){
+    _instrumentPanel(ticker,mode="revolut"){
       const sv=this._lang==="sv",d=this._instrumentDraft;
-      if(!d||d.ticker!==ticker)return `<button class="chip" data-act="instrumentstart" data-value="${esc(ticker)}" ${this._csvBusy?"disabled":""}>${sv?"Sök kurskälla":"Find price source"}</button>`;
+      if(!d||(mode==="nordnet"?d.mode!=="nordnet"||d.id!==ticker:d.mode==="nordnet"||d.ticker!==ticker))return `<button class="chip" data-act="instrumentstart" data-value="${esc(ticker)}" ${this._csvBusy?"disabled":""}>${sv?"Sök kurskälla":"Find price source"}</button>`;
       const disabled=this._csvBusy?"disabled":"",item=this._instrumentMetadata();
       const options=d.candidates||[];
       const chosen=options.find(x=>x.entity_id===d.entity);
       const usable=chosen?.quote_status==="fresh"&&chosen?.currency?.status==="matches"&&["isin","exchange_mic","instrument_type"].every(k=>chosen[k]?.status!=="conflict");
       const evidence=x=>["currency","isin","exchange_mic","instrument_type"].map(k=>`${k}: ${x[k]?.observed||"—"} (${x[k]?.status||"unverified"})`).join(" · ");
-      return `<div class="import-panel"><p class="note">${sv?"Ange börsens MIC och kontrollera instrumentet mot din mäklare. CSV-tickern verifierar inte börs eller ISIN.":"Enter the exchange MIC and verify the instrument with your broker. The CSV ticker does not verify exchange or ISIN."}</p>
+      return `<div class="import-panel"><p class="note">${d.mode==="nordnet"?(sv?"ISIN kommer från Nordnet. Ange ticker och börsens MIC och kontrollera att sensorn avser samma instrument.":"ISIN comes from Nordnet. Enter the ticker and exchange MIC and verify that the sensor represents the same instrument."):(sv?"Ange börsens MIC och kontrollera instrumentet mot din mäklare. CSV-tickern verifierar inte börs eller ISIN.":"Enter the exchange MIC and verify the instrument with your broker. The CSV ticker does not verify exchange or ISIN.")}</p>
+        ${d.mode==="nordnet"?`<label class="import-label">Ticker<input data-instrument="ticker" value="${esc(d.ticker)}" ${disabled}></label>`:""}
         <label class="import-label">${sv?"Namn":"Name"}<input data-instrument="name" value="${esc(d.name)}" ${disabled}></label>
         <label class="import-label">${sv?"Börsens MIC (t.ex. XNAS, XNYS)":"Exchange MIC (e.g. XNAS, XNYS)"}<input data-instrument="mic" value="${esc(d.mic)}" ${disabled}></label>
-        <label class="import-label">ISIN (${sv?"valfritt":"optional"})<input data-instrument="isin" value="${esc(d.isin)}" ${disabled}></label>
+        <label class="import-label">ISIN (${sv?"valfritt":"optional"})<input data-instrument="isin" value="${esc(d.isin)}" ${disabled} ${d.mode==="nordnet"?"readonly":""}></label>
         <button class="chip" data-act="instrumentsearch" ${!item||this._csvBusy?"disabled":""}>${sv?"Sök lokala Easy Stock-sensorer":"Find local Easy Stock sensors"}</button>
         <button class="chip" data-act="instrumentcancel" ${disabled}>${sv?"Avbryt":"Cancel"}</button>
         ${d.candidates?`<label class="import-label">${sv?"Välj sensor":"Select sensor"}<select data-instrument="entity" ${disabled}><option value="">${sv?"Välj sensor":"Select sensor"}</option>${options.map(x=>`<option value="${esc(x.entity_id)}" ${d.entity===x.entity_id?"selected":""}>${esc(x.entity_id)} · ${esc(x.quote_status)}</option>`).join("")}</select></label>${!options.length?`<p class="note">${sv?"Ingen matchande Easy Stock-sensor hittades.":"No matching Easy Stock sensor found."}</p>`:""}`:""}
@@ -506,7 +489,7 @@
         <select data-nordnet="${esc(id)}" ${this._csvBusy?"disabled":""}>
         <option value="">${sv?"Ingen kurskoppling":"Unpriced"}</option>
         ${a.options.map(mid=>`<option value="${esc(mid)}" ${this._nordnetMappings[id]===mid?"selected":""}>${esc(mid)}</option>`).join("")}
-        </select></label>`).join("")+`<div class="event-preview">${p.rows.map(r=>`<div>
+        </select></label>${a.currency==="USD"?`<button class="chip" data-act="nordnetinstrument" data-value="${esc(id)}" ${this._csvBusy?"disabled":""}>${sv?"Sök kurskälla":"Find price source"}</button>${this._instrumentDraft?.mode==="nordnet"&&this._instrumentDraft.id===id?this._instrumentPanel(id,"nordnet"):""}`:""}`).join("")+`<div class="event-preview">${p.rows.map(r=>`<div>
           <b>${esc(r.date)} · ${esc(this._kind(r.kind))} ${esc(r.ticker)} · ${esc(this._kind(r.status))}</b>
           ${r.isin?`<small>${esc(r.isin)} · ${esc(r.quantity)} × ${esc(r.price)} ${esc(r.currency)} · FX ${esc(r.rate)} · ${esc(r.market_id||(sv?"utan kurs":"unpriced"))}</small>`:""}
           <small>${esc(r.amount)} SEK · ${sv?"varav avgift":"incl. fees"} ${esc(r.fee)} SEK · ${sv?"Saldo":"Balance"} ${esc(r.balance)} SEK</small>
@@ -573,9 +556,9 @@
       const items=[];
       if(flows.length||this._flowMessage)items.push(["flows",(sv?"Kapitalflöden":"Cash flows")+" · "+flows.length]);
       if(refs.length||this._referenceMessage)items.push(["references",(sv?"Historisk FX":"Historical FX")+" · "+refs.length]);
-      items.push(["revx","Revolut X"],["csv","Revolut / Nordnet"],["pp","Portfolio Performance"],["yahoo",sv?"Yahoo-export · förhandsversion":"Yahoo export · preview"]);
+      items.push(["revx","Revolut X"],["csv","Revolut / Nordnet"],["yahoo",sv?"Yahoo-export · förhandsversion":"Yahoo export · preview"]);
       const selected=this._importTab;
-      const body=selected==="flows"?this._flowPanel():selected==="references"?this._referencePanel():selected==="revx"?this._revxPanel():selected==="csv"?this._csvPanel():selected==="pp"?this._importPanel():selected==="yahoo"?this._yahooPanel():"";
+      const body=selected==="flows"?this._flowPanel():selected==="references"?this._referencePanel():selected==="revx"?this._revxPanel():selected==="csv"?this._csvPanel():selected==="yahoo"?this._yahooPanel():"";
       if(part==="body")return this._importContent(body);
       return `<div class="import-tabs" role="group" aria-label="${sv?"Välj import eller export":"Choose import or export"}">${items.map(([id,label])=>`<button class="chip ${selected===id?"active":""}" data-act="importtab" data-value="${id}" aria-expanded="${selected===id}">${esc(label)}</button>`).join("")}</div>`;
     }
@@ -633,20 +616,6 @@
       ${p?`<p class="note">${esc(this._date(new Date(p.start_ms).toISOString()))} – ${esc(this._date(new Date(p.end_ms).toISOString()))} · ${esc(p.new_count)} ${sv?"nya händelser":"new events"}</p><div class="event-preview">${p.purchases.map(r=>`<div><b>${esc(this._date(r.at))} · ${esc(r.symbol)}</b><small>${esc(r.paid+" "+r.currency+" → "+r.received+" "+r.symbol)} · ${sv?"avgift":"fee"}: ${esc(r.fee+" "+r.symbol)}</small></div>`).join("")}</div>
       <label class="import-label"><span><input type="checkbox" data-revx="review" ${this._revxReviewed?"checked":""}> ${p.incremental?(sv?"Jag bekräftar att tidigare bokförda köp är korrekta och att nya köp har nettomängd efter avgift, debiterat fiatbelopp som total kostnad och inte redan bokförts.":"I confirm the existing booked purchases and the new net received quantities, total fiat cost and no duplicate booking."):(sv?"Jag bekräftar nollsaldo vid periodstart, att redovisad mottagen mängd är efter avgift, att debiterat fiatbelopp är total kostnad och att köpen inte redan bokförts i annan portföljhistorik.":"I confirm zero opening balance, received amounts net of fees, source fiat debits as total cost, and no overlapping booked history.")}</span></label>
       <button class="refresh" data-act="revxcommit" ${!this._revxReviewed||this._revxBusy?"disabled":""}>${sv?"Bokför granskad import":"Book reviewed import"}</button>`:""}`:""}</div>`;
-    }
-    _importPanel(){
-      const sv=this._lang==="sv",p=this._ppPreview,disabled=this._ppBusy?"disabled":"";
-      const summary=p?`<div class="metrics compact">${this._metric(sv?"Nya händelser":"New events",p.new_count)}${this._metric(sv?"Dubbletter":"Duplicates",p.duplicate_count)}${this._metric(sv?"Undantagna konton":"Skipped accounts",p.skipped_accounts)}${this._metric(sv?"Konton i import":"Accounts",p.accounts.length)}</div>
-      ${p.securities.map(a=>`<label class="import-label"><b>${esc(a.name)} · ${esc(a.symbol)}</b><small>${esc(a.isin)} · ${esc(a.currency)}</small><select data-pp="map" data-security="${esc(a.id)}" ${disabled}><option value="">${sv?"Ej kopplad – saknar värdering":"Unmapped – no valuation"}</option>${(a.market_candidates||[]).map(id=>`<option value="${esc(id)}" ${this._ppMappings[a.id]===id?"selected":""}>${esc(id)}</option>`).join("")}</select></label>`).join("")}
-      <div class="event-preview">${p.events.map(e=>`<div><b>${esc(this._kind(e.kind))} · ${esc(this._date(e.at))}</b><small>${e.postings.map(x=>esc(x.amount+" "+(p.securities.find(a=>"pp:"+a.id===x.asset)?.symbol||x.asset.replace("cash:",""))+" ("+this._kind(x.role)+")")).join(" · ")}</small></div>`).join("")}</div>
-      <label class="import-label"><span><input type="checkbox" data-pp="review" ${this._ppReviewed?"checked":""}> ${sv?"Jag har kontrollerat konto, transaktioner, tidszon och eventuell dubbelimport.":"I reviewed the account, transactions, timezone and potential duplicate imports."}</span></label>
-      <button class="refresh" data-act="ppcommit" ${!this._ppReviewed||this._ppBusy?"disabled":""}>${sv?"Bokför granskad import":"Book reviewed import"}</button>`:"";
-      return `<div class="section"><button class="section-toggle" data-act="pp" aria-expanded="${this._ppOpen}">Portfolio Performance · ${sv?"Import":"Import"}<span>${this._ppOpen?"⌃":"⌄"}</span></button>
-      ${this._ppOpen?`<div class="import-panel"><p class="note">${sv?"Importerar separata aktiekonton och deras kontantflöden. Kryptokonton undantas. Historisk SEK-kurs saknas där den inte verifierats.":"Imports isolated equity accounts and their cash flows. Crypto accounts excluded. Historical SEK FX remains unverified."}</p>
-      <label class="import-label">XML<input type="file" accept=".xml,text/xml,application/xml" data-pp="file" ${disabled}></label><div class="note">${esc(this._ppXml?this._ppFilename:"")}</div>
-      <label class="import-label">${sv?"Tidszon i XML":"XML timezone"}<select data-pp="tz" ${disabled}><option value="Europe/Stockholm" ${this._ppTimezone==="Europe/Stockholm"?"selected":""}>Europe/Stockholm</option><option value="UTC" ${this._ppTimezone==="UTC"?"selected":""}>UTC</option></select></label>
-      <button class="refresh" data-act="pppreview" ${!this._ppXml||this._ppBusy?"disabled":""}>${sv?"Förhandsgranska":"Preview"}</button>
-      ${this._ppMessage?`<p class="note">${esc(this._ppMessage)}</p>`:""}${summary}</div>`:""}</div>`;
     }
     _chips(list,selected,action){return list.map(x=>`<button class="chip ${x===selected?"active":""}" data-act="${action}" data-value="${esc(x)}" aria-pressed="${x===selected}">${esc(x)}</button>`).join("");}
     _metric(label,value,sign=null){return `<div class="metric"><span>${esc(label)}</span><b class="${numeric(sign)?(Number(sign)>0?"gain":Number(sign)<0?"loss":""):""}">${esc(value)}</b></div>`;}

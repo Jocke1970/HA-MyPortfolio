@@ -116,8 +116,8 @@ def _preview(ledger, files, mappings, available, journal, token, reviewed):
                 candidates = sorted(mid for mid,sym in options.items() if not symbol or sym==symbol) if r[16]=="USD" else []
                 mapping = mappings.get(isin)
                 check(mapping is None or isinstance(mapping,str) and mapping in candidates, "Invalid instrument mapping")
-                if candidates:
-                    choices[isin] = dict(name=r[6], options=candidates)
+                if r[16] == "USD":
+                    choices[isin] = dict(name=r[6], options=candidates, currency=r[16], symbol=symbol)
                 assets[aid] = dict(id=aid, name=r[6], symbol=options.get(mapping,symbol or isin),
                                    kind="equity", market_id=mapping)
             posts.append(leg(aid, delta))

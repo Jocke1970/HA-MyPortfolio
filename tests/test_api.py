@@ -69,6 +69,13 @@ class ApiTest(unittest.TestCase):
         response = asyncio.run(PortfolioView().post(req))
         self.assertEqual(response.status, 400)
 
+    def test_new_pp_import_actions_are_retired(self):
+        for action in ("pp_preview", "pp_commit"):
+            req = Request(admin=True, body={"action":action,"data":{}})
+            response=asyncio.run(PortfolioView().post(req))
+            self.assertEqual(response.status,400)
+            self.assertEqual(json.loads(response.text)["error"],"Unknown action")
+
     def test_private_status_and_preview(self):
         for view, expected in (("revolut_x_status", {"mode":"read_only_preview"}),
                                ("revolut_x_preview", {"booked":False, "balances":None, "status":{"balance_stale":True}, "reconciliation":{"status":"not_configured","rows":[]}})):
