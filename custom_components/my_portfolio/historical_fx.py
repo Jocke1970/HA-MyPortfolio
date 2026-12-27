@@ -59,6 +59,23 @@ def prior_quote(db, at):
             "method":"prior_observed_reference","pair":"USD/SEK"}
 
 
+def later_quote(db, at, now):
+    """Use a nearby later observation as an estimated historical reference."""
+    rows=db.execute("SELECT observed,received,price FROM quotes WHERE instrument=? AND currency='SEK' AND source='twelve_data' "
+                    "AND observed>? AND observed<=? AND received<=? ORDER BY observed ASC",
+                    (PAIR,utc(at),utc(at+MAX_AGE),utc(now)))
+    for observed,received,raw in rows:
+        try:
+            t,r=datetime.fromisoformat(observed),datetime.fromisoformat(received)
+            rate=Decimal(raw)
+            if t.utcoffset() is not None and r.utcoffset() is not None and at<t<=at+MAX_AGE and t<=r<=now and rate.is_finite() and rate>0:
+                return {"rate":str(rate),"observed_at":utc(t),"received_at":utc(r),"source":"market_insights:twelve_data",
+                        "method":"later_observed_reference","pair":"USD/SEK"}
+        except (ValueError,TypeError,ArithmeticError):
+            continue
+    return None
+
+
 class HistoricalFX:
     def __init__(self,directory):
         self.path=Path(directory)/"historical_fx.sqlite3"
@@ -97,6 +114,8 @@ class HistoricalFX:
                         at=datetime.fromisoformat(e["at"])
                         if at<=now:
                             q=prior_quote(src,at)
+                            if not q and e["source"]=="revolut_x":
+                                q=later_quote(src,at,now)
                             if q:
                                 new[k]=q
             except (OSError,sqlite3.Error,ValueError,TypeError,ArithmeticError):

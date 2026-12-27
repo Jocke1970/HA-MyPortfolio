@@ -68,6 +68,27 @@ class HistoricalFXTest(unittest.TestCase):
         self.assertNotIn(event_key(event),data["market"])
         self.assertIsNone(converted(event["postings"][0],event,"USD",data)[0])
 
+    def test_revolut_x_uses_nearby_later_reference_when_prior_missing(self):
+        at=self.at-timedelta(hours=4)
+        events=[example("deposit","revolut_x","fund",at,[('cash:SEK','100')],"revx:book"),
+                example("buy","revolut_x","buy",at+timedelta(seconds=30),[('cash:SEK','-100'),('revx:BTC','1')],"revx:book")]
+        with sqlite3.connect(self.path) as db:
+            db.execute("INSERT INTO quotes VALUES (?,?,?,?,?,?)",("fx:USD:SEK","SEK","twelve_data",utc(at+timedelta(minutes=56)),utc(at+timedelta(minutes=57)),"10.36977"))
+        evidence=self.store.collect({"events":events},self.path,NOW)
+        self.assertEqual(evidence["missing_reference_times"],[])
+        for event in events:
+            ref=evidence["market"][event_key(event)]
+            self.assertEqual(ref["method"],"later_observed_reference")
+            self.assertEqual(ref["rate"],"10.36977")
+            self.assertTrue(converted(event["postings"][0],event,"USD",evidence)[1])
+
+    def test_later_reference_is_not_used_beyond_one_hour(self):
+        at=self.at-timedelta(hours=6)
+        event=example("buy","revolut_x","buy",at,[("cash:SEK","-100"),("revx:BTC","1")],"revx:book")
+        with sqlite3.connect(self.path) as db:
+            db.execute("INSERT INTO quotes VALUES (?,?,?,?,?,?)",("fx:USD:SEK","SEK","twelve_data",utc(at+timedelta(minutes=61)),utc(at+timedelta(minutes=62)),"10"))
+        self.assertEqual(self.store.collect({"events":[event]},self.path,NOW)["missing_reference_times"],[utc(at)])
+
     def test_actual_deposit_confirmation_exact_and_immutable(self):
         k=event_key(self.deposit)
         self.assertTrue(self.store.confirm_flow(self.j,k,"1050.33","Reviewed bank statement")["confirmed"])
