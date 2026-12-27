@@ -196,6 +196,18 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  const closeHtml=dailyCard._row(closeRow,0);
  assert.match(closeHtml,/Dagsstängning/);assert.match(closeHtml,/2025-12-30/);
  assert.doesNotMatch(closeHtml,/≈\s*≈/);
+ const holidayRow={...closeRow,fallback:{SEK:{...closeRow.fallback.SEK,timezone:"America/New_York",observed_date:"2026-12-24"}}};
+ assert.equal(dailyCard._currentClosedDaily(holidayRow,Date.parse("2026-12-27T18:00:00Z")),true);
+ assert.equal(dailyCard._currentClosedDaily(holidayRow,Date.parse("2026-12-28T16:00:00Z")),false);
+ assert.equal(dailyCard._currentClosedDaily({...holidayRow,instrument_id:"equity:XSTO:DEMO"},Date.parse("2026-12-27T18:00:00Z")),false);
+ assert.equal(dailyCard._currentClosedDaily({...holidayRow,fallback:{SEK:{...holidayRow.fallback.SEK,observed_date:"2026-12-23"}}},Date.parse("2026-12-27T18:00:00Z")),false);
+ const newYearRow={...holidayRow,fallback:{SEK:{...holidayRow.fallback.SEK,observed_date:"2026-12-31"}}};
+ assert.equal(dailyCard._currentClosedDaily(newYearRow,Date.parse("2027-01-02T18:00:00Z")),true);
+ assert.equal(dailyCard._currentClosedDaily(newYearRow,Date.parse("2027-01-04T16:00:00Z")),false);
+ const originalNow=Clock.now;Clock.now=()=>Date.parse("2026-12-27T18:00:00Z");
+ const closedCoverage=dailyCard._coverage([holidayRow],{priced_count:0});
+ assert.match(closedCoverage,/Dagsstängning 1/);assert.doesNotMatch(closedCoverage,/Inaktuella|chip warn/);
+ Clock.now=originalNow;
  // The daily fallback must never be treated as SEK or as verified data for another instrument.
  dailyCard._assetCharts.clear();dailyCard._hass.callApi=async(method,url)=>url.includes("local_history")?{points:[]}:{instrument_id:"equity:XNYS:OTHER",status:"available",history:{status:"available",currency:"SEK",points:[{date:"2025-12-31",close:"200"}]}};
  await dailyCard._loadAsset();assert.equal(dailyCard._assetCharts.get(dailyRow.instrument_id+":SEK:7D").daily,undefined);
