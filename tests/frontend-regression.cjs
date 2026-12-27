@@ -284,5 +284,12 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.equal(nordCalls.find(x=>x.url.endsWith("myportfolio_registry")&&x.method==="POST").body.instrument.isin,"US0000000001");
  assert.equal(nordCalls.find(x=>x.body?.action==="nordnet_csv_preview").body.data.mappings.US0000000001,"equity:XNAS:DEMO");
  assert(!nordCalls.some(x=>x.body?.action==="nordnet_csv_commit"));
+ // Legacy comparison displays candidates without exposing a booking action.
+ const audit=new Card();audit.setConfig({language:"sv"});audit._csvFiles=["synthetic"];
+ audit._hass={callApi:async(method,url,body)=>{assert.equal(body.action,"legacy_compare");return {read_only:true,can_replace:false,broker_unmatched:1,counts:{candidate:1},rows:[{account:"Test",at:when,kind:"buy",symbol:"DEMO",amount:"31",currency:"USD",quantity:"2",status:"candidate",broker_at:when,broker_symbol:"DEMO",pp_fee:"1",separate_fee:true,fees_match:null}]};}};
+ await audit._compareLegacy();const auditHtml=audit._legacyComparisonPanel();
+ assert.match(auditHtml,/Skrivskyddad jämförelse/);assert.match(auditHtml,/Möjlig matchning/);
+ assert.match(auditHtml,/Avgift kan inte jämföras/);assert.doesNotMatch(auditHtml,/data-act="csvcommit"/);
+ audit._resetCsv();assert.equal(audit._legacyComparison,null);
  console.log("Frontend regression: currency, escaped content, chart, expansion, cooldown, missing valuation OK");
 })().catch(e=>{console.error(e);process.exitCode=1;});

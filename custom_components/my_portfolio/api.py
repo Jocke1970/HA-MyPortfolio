@@ -16,6 +16,7 @@ from .historical_fx import mi_path
 from .revolut_csv import preview as csv_preview
 from .yahoo_export import preview as yahoo_preview, csv_text as yahoo_csv
 from .nordnet_csv import preview as nordnet_preview
+from .legacy_compare import compare as legacy_compare
 
 
 def transaction_page(journal,offset,filter_kind):
@@ -147,6 +148,13 @@ class PortfolioView(HomeAssistantView):
                 raise InvalidJournal("Expected action and data")
             if request.content_length > 524288:
                 raise InvalidJournal("Expected bounded JSON request")
+            if body["action"] == "legacy_compare":
+                d=body["data"]
+                if not isinstance(d,dict) or set(d)!={"files","broker","timezone"}:
+                    raise InvalidJournal("Invalid comparison")
+                journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
+                result=await hass.async_add_executor_job(legacy_compare,d["files"],d["broker"],d["timezone"],journal)
+                return self._response(result)
             if body["action"]=="yahoo_preview":
                 d=body["data"]
                 if not isinstance(d,dict) or set(d)!={"mappings"}:

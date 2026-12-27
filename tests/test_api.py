@@ -76,6 +76,20 @@ class ApiTest(unittest.TestCase):
             self.assertEqual(response.status,400)
             self.assertEqual(json.loads(response.text)["error"],"Unknown action")
 
+    def test_legacy_comparison_is_admin_and_read_only(self):
+        from test_revolut_csv import TRADES
+        journal={"accounts":[],"assets":[],"events":[],"event_count":0}
+        body={"action":"legacy_compare","data":{"files":[TRADES],"broker":"revolut","timezone":"UTC"}}
+        req=Request(admin=True,body=body)
+        req.ledger.snapshot=lambda include_events=False: journal
+        response=asyncio.run(PortfolioView().post(req))
+        self.assertEqual(response.status,200)
+        result=json.loads(response.text)
+        self.assertTrue(result["read_only"]);self.assertFalse(result["can_replace"])
+        self.assertEqual(journal["events"],[])
+        with self.assertRaises(web.HTTPForbidden):
+            asyncio.run(PortfolioView().post(Request(admin=False,body=body)))
+
     def test_private_status_and_preview(self):
         for view, expected in (("revolut_x_status", {"mode":"read_only_preview"}),
                                ("revolut_x_preview", {"booked":False, "balances":None, "status":{"balance_stale":True}, "reconciliation":{"status":"not_configured","rows":[]}})):
