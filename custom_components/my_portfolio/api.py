@@ -153,7 +153,8 @@ class PortfolioView(HomeAssistantView):
                 if not isinstance(d,dict) or set(d)!={"files","broker","timezone"}:
                     raise InvalidJournal("Invalid comparison")
                 journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
-                result=await hass.async_add_executor_job(legacy_compare,d["files"],d["broker"],d["timezone"],journal)
+                fx_path=getattr(getattr(runtime,"historical_fx",None),"path",None)
+                result=await hass.async_add_executor_job(legacy_compare,d["files"],d["broker"],d["timezone"],journal,fx_path)
                 return self._response(result)
             if body["action"]=="yahoo_preview":
                 d=body["data"]

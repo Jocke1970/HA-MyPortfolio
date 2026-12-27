@@ -1,11 +1,16 @@
 """Read-only broker comparison of legacy PP events; never changes the journal."""
 from collections import Counter
+from contextlib import closing
 from datetime import datetime
 from decimal import Decimal, localcontext
+from pathlib import Path
+import json
+import sqlite3
 from zoneinfo import ZoneInfo
 
 from .ledger import InvalidJournal
-from .revolut_csv import parse_files, trade_rows
+from .historical_fx import event_key
+from .revolut_csv import parse_files, trade_rows, bank_evidence
 from .nordnet_csv import preview as nordnet_preview
 
 
@@ -38,9 +43,12 @@ def _nordnet_rows(files):
     return rows
 
 
-def _revolut_rows(files):
-    raw, _, _ = parse_files(files)
-    return [{**t, 'name':'', 'isin':None, 'symbol':t['ticker'], 'fee':None} for t in trade_rows(raw)]
+def _revolut_rows(files, tz):
+    raw, banks, _ = parse_files(files)
+    trades=trade_rows(raw)
+    evidence=bank_evidence(banks,tz,trades)
+    return [{**t, 'name':'', 'isin':None, 'symbol':t['ticker'], 'fee':None,
+             'bank_match':evidence.get(t['ref'])} for t in trades]
 
 
 def _pp_event(e, assets, currency):
@@ -70,20 +78,46 @@ def _pp_event(e, assets, currency):
             'fee':sum((abs(Decimal(p['amount'])) for p in posts if p.get('role')=='fee'),Decimal(0))}
 
 
-def compare(files, broker, timezone_name, journal):
+def _fx_status(path, keys):
+    """Read existing evidence only; do not generate or insert FX references."""
+    if path is None:
+        return None
+    try:
+        uri=Path(path).resolve().as_uri()+"?mode=ro"
+        with closing(sqlite3.connect(uri,uri=True,timeout=3)) as db:
+            db.execute("PRAGMA query_only=ON")
+            db.execute("BEGIN")
+            result={}
+            for key in keys:
+                market=db.execute("SELECT payload FROM evidence WHERE event_key=?",(key,)).fetchone()
+                external=db.execute("SELECT payload FROM external_flow WHERE event_key=?",(key,)).fetchone()
+                m=json.loads(market[0]) if market else None
+                x=json.loads(external[0]) if external else None
+                if (m is not None and not isinstance(m,dict)) or (x is not None and not isinstance(x,dict)):
+                    raise ValueError("Invalid FX evidence")
+                result[key]={"market_reference":market is not None,"external_flow":external is not None,
+                    "market":{k:m.get(k) for k in ("rate","observed_at","source","method") } if m else None,
+                    "external":{k:x.get(k) for k in ("sek_amount","reference","method")} if x else None}
+            return result
+    except (OSError, sqlite3.Error, ValueError, TypeError):
+        return None
+
+
+def compare(files, broker, timezone_name, journal, fx_path=None):
     """Produce candidate matches only, never a migration plan or approval token."""
     if broker not in ('revolut','nordnet') or timezone_name not in ('Europe/Stockholm','UTC'):
         raise InvalidJournal('Invalid comparison')
     tz=ZoneInfo(timezone_name)
     with localcontext() as ctx:
         ctx.prec=80
-        source=_revolut_rows(files) if broker=='revolut' else _nordnet_rows(files)
+        source=_revolut_rows(files,tz) if broker=='revolut' else _nordnet_rows(files)
         currency='USD' if broker=='revolut' else 'SEK'
         assets={a['id']:a for a in journal['assets']}
         accounts={a['id']:a['name'] for a in journal['accounts'] if a['id'].startswith('pp:')}
         events=[e for e in journal['events'] if e.get('source')=='portfolio_performance' and e.get('scope') in accounts]
         if len(events)>5000:
             raise InvalidJournal('Comparison row limit exceeded')
+        fx=_fx_status(fx_path,[event_key(e) for e in events])
         rows=[]; edges=[]
         for e in events:
             try:
@@ -107,7 +141,8 @@ def compare(files, broker, timezone_name, journal):
                          'quantity':str(x['quantity']) if x and x['quantity'] is not None else None,
                          'currency':currency, 'separate_fee':x['fee_separate'] if x else None,
                          'pp_fee':str(x['fee']) if x else None,
-                         'status':'unsupported' if not x else 'unmatched', 'candidates':len(matches)})
+                         'status':'unsupported' if not x else 'unmatched', 'candidates':len(matches),
+                         'fx_evidence':fx.get(event_key(e)) if fx is not None else None})
         usage=Counter(i for m in edges for i in m)
         matched=set()
         for row,indices in zip(rows,edges):
@@ -120,10 +155,19 @@ def compare(files, broker, timezone_name, journal):
                 row['broker_isin']=y['isin']
                 row['broker_fee']=str(y['fee']) if y['fee'] is not None else None
                 row['fees_match']=Decimal(row['pp_fee'])==y['fee'] if y['fee'] is not None else None
+                bank=y.get('bank_match')
+                row['bank_match']={k:bank.get(k) for k in ('sek_amount','reference')} if bank else None
+                external=(row['fx_evidence'] or {}).get('external')
+                try:
+                    row['bank_matches_existing']=(Decimal(bank['sek_amount'])==Decimal(external['sek_amount'])
+                        if bank and external and external.get('sek_amount') is not None else None)
+                except (ValueError,TypeError,ArithmeticError):
+                    row['bank_matches_existing']=None
             elif indices:
                 row['status']='ambiguous'
         counts=Counter(r['status'] for r in rows)
         return {'schema':1,'broker':broker,'read_only':True,'can_replace':False,'rows':rows,
                 'counts':{k:counts[k] for k in ('candidate','ambiguous','unmatched','unsupported')},
                 'broker_rows':len(source),'broker_unmatched':len(source)-len(matched),
+                'fx_evidence_available':fx is not None, 'cross_store_atomic':False,
                 'limitations':['identity_not_verified','fee_breakdown_not_verified','balances_not_reconciled','fx_evidence_not_migrated']}

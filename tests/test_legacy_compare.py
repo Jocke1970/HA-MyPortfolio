@@ -1,9 +1,12 @@
 """Read-only, deliberately conservative migration comparison."""
 from tempfile import TemporaryDirectory
+import sqlite3
+import json
 import unittest
 from custom_components.my_portfolio.ledger import Ledger, InvalidJournal
 from custom_components.my_portfolio.legacy_compare import compare
-from test_revolut_csv import TRADES, ASSETS, AC, evt, leg
+from custom_components.my_portfolio.historical_fx import HistoricalFX, event_key
+from test_revolut_csv import TRADES, BANK_SEK, BANK_USD, ASSETS, AC, evt, leg
 from test_nordnet_csv import export, BUY, DEPOSIT
 
 
@@ -26,6 +29,35 @@ class LegacyCompareTest(unittest.TestCase):
         self.assertEqual(self.book.snapshot(True),before)
         missing=compare([TRADES.replace('USD 31','USD 32')],'revolut','Europe/Stockholm',before)
         self.assertEqual(missing['counts']['unmatched'],1)
+
+    def test_fx_and_bank_comparison_reads_existing_evidence_without_writes(self):
+        events=[evt('a','deposit','2020-01-01T23:00:00+00:00',[leg('cash:USD','20')]),
+                evt('b','deposit','2020-01-01T23:00:00+00:00',[leg('cash:USD','30')]),
+                evt('c','buy','2020-01-02T10:00:00+00:00',[leg('pp:security','2'),leg('cash:USD','-30'),leg('cash:USD','-1','fee')])]
+        self.book.import_batch({'accounts':[AC],'assets':ASSETS,'events':events})
+        journal=self.book.snapshot(True)
+        fx=HistoricalFX(self.book.path.parent)
+        deposit=next(e for e in journal['events'] if e['external_id']=='a')
+        fx.confirm_flow(journal,event_key(deposit),'201','test evidence')
+        buy=next(e for e in journal['events'] if e['kind']=='buy')
+        with sqlite3.connect(fx.path) as db:
+            db.execute('INSERT INTO evidence VALUES (?,?)',(event_key(buy),json.dumps({'rate':'10.1','source':'test','observed_at':'2020-01-02T09:00:00+00:00'})))
+            before=(db.execute('SELECT count(*) FROM evidence').fetchone()[0],db.execute('SELECT count(*) FROM external_flow').fetchone()[0])
+        result=compare([TRADES,BANK_SEK,BANK_USD],'revolut','Europe/Stockholm',journal,fx.path)
+        self.assertTrue(result['fx_evidence_available']);self.assertFalse(result['cross_store_atomic'])
+        row=next(r for r in result['rows'] if r['amount']=='20')
+        self.assertEqual(row['fx_evidence']['external']['sek_amount'],'201')
+        self.assertEqual(row['bank_match']['sek_amount'],'201.00')
+        self.assertTrue(row['bank_matches_existing'])
+        purchase=next(r for r in result['rows'] if r['kind']=='buy')
+        self.assertTrue(purchase['fx_evidence']['market_reference'])
+        self.assertEqual(purchase['fx_evidence']['market']['rate'],'10.1')
+        with sqlite3.connect(fx.path) as db:
+            self.assertEqual(before,(db.execute('SELECT count(*) FROM evidence').fetchone()[0],db.execute('SELECT count(*) FROM external_flow').fetchone()[0]))
+        self.assertEqual(journal,self.book.snapshot(True))
+        unknown=compare([TRADES],'revolut','UTC',journal,fx.path.parent/'missing.sqlite')
+        self.assertFalse(unknown['fx_evidence_available'])
+        self.assertTrue(all(r['fx_evidence'] is None for r in unknown['rows']))
 
     def test_competing_rows_are_ambiguous(self):
         self.book.import_batch({'accounts':[AC],'assets':ASSETS,'events':[
