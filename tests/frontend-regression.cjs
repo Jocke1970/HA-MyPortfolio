@@ -291,5 +291,24 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(auditHtml,/Skrivskyddad jämförelse/);assert.match(auditHtml,/Möjlig matchning/);
  assert.match(auditHtml,/Avgift kan inte jämföras/);assert.doesNotMatch(auditHtml,/data-act="csvcommit"/);
  audit._resetCsv();assert.equal(audit._legacyComparison,null);
+ // Cash is separate from securities, while valuation and allocation still include it.
+ const split=new Card();split.setConfig({language:"sv"});
+ const stockNok={...row,key:"nokia",name:"Nokia",symbol:"NOK",kind:"equity",instrument_id:"equity:XNYS:NOK",values:{SEK:"100",USD:"10"},prices:{SEK:"100",USD:"10"},allocation:{SEK:"50",USD:"50"},quantity:"1"};
+ const cashSek={key:"acct:SEK",name:"SEK",symbol:"SEK",kind:"cash",quantity:"50",account:"Nordnet",values:{SEK:"50",USD:"5"},prices:{SEK:"1",USD:"0.1"},allocation:{SEK:"25",USD:"25"}};
+ const cashUsd={...cashSek,key:"acct:USD",name:"USD",symbol:"USD",quantity:"5",account:"Revolut",values:{SEK:"50",USD:"5"},prices:{SEK:"10",USD:"1"}};
+ split._data={...data,holdings:[stockNok,cashSek,cashUsd],totals:{SEK:{complete:true,value:"200",cash:"100",priced_count:3,holding_count:3},USD:{complete:true,value:"20",cash:"10",priced_count:3,holding_count:3}}};
+ split._render();let htmlSplit=split.shadowRoot.innerHTML;
+ assert.match(htmlSplit,/Innehav · 1/);assert.match(htmlSplit,/Kontanter · 2/);assert.match(htmlSplit,/Nokia/);
+ assert.doesNotMatch(htmlSplit,/Nordnet · 50 SEK/);assert.match(htmlSplit,/200,00/);
+ assert.match(htmlSplit,/title="SEK"/);assert.match(htmlSplit,/title="USD"/);
+ split._click({target:{closest:()=>({dataset:{act:"cashsection"}})}});htmlSplit=split.shadowRoot.innerHTML;
+ assert.match(htmlSplit,/Nordnet · 50 SEK/);assert.match(htmlSplit,/Revolut · 5 USD/);
+ assert.match(htmlSplit,/Växelkurs/);assert.match(htmlSplit,/Innehav · 1/);
+ split._filter="crypto";split._render();assert.match(split.shadowRoot.innerHTML,/Innehav · 0/);assert.match(split.shadowRoot.innerHTML,/Kontanter · 2/);
+ const missingCash={...cashUsd,values:{SEK:null,USD:"5"},prices:{SEK:null,USD:"1"}};
+ assert.match(split._cashRow(missingCash),/Valutakurs saknas/);
+ split._data.holdings=[cashSek,cashUsd];split._filter="all";split._currency="USD";split._render();
+ assert.match(split.shadowRoot.innerHTML,/Innehav · 0/);assert.match(split.shadowRoot.innerHTML,/Kontanter · 2/);
+ assert.match(split.shadowRoot.innerHTML,/Nordnet · 50 SEK/);
  console.log("Frontend regression: currency, escaped content, chart, expansion, cooldown, missing valuation OK");
 })().catch(e=>{console.error(e);process.exitCode=1;});
