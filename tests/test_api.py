@@ -1,5 +1,6 @@
 """Contract tests with tiny HA HTTP stub; real HA runtime is an acceptance gate."""
 import asyncio
+from datetime import datetime, timezone
 import importlib
 import json
 from types import ModuleType, SimpleNamespace
@@ -104,6 +105,25 @@ class ApiTest(unittest.TestCase):
             asyncio.run(PortfolioView().post(Request(admin=False,body=body)))
         req=Request(admin=True,body={"action":"legacy_simulate","data":{"files":[TRADES],"timezone":"UTC","apply":True}})
         self.assertEqual(asyncio.run(PortfolioView().post(req)).status,400)
+
+    def test_nordnet_review_stores_statement_fx_without_rebooking(self):
+        from tempfile import TemporaryDirectory
+        from custom_components.my_portfolio.ledger import Ledger
+        from custom_components.my_portfolio.historical_fx import HistoricalFX
+        from test_nordnet_csv import export, BUY, DEPOSIT
+        with TemporaryDirectory() as directory:
+            book=Ledger(directory);fx=HistoricalFX(directory)
+            request=Request(admin=True,body={"action":"nordnet_csv_preview","data":{"files":[export(BUY,DEPOSIT)],"timezone":"Europe/Stockholm","mappings":{}}})
+            rt=request.app["hass"].config_entries.async_entries(None)[0].runtime_data
+            rt.ledger=book;rt.historical_fx=fx
+            with patch.dict(PortfolioView.post.__globals__,{'market_states':lambda hass: []}):
+                first=json.loads(asyncio.run(PortfolioView().post(request)).text)
+                self.assertEqual(first["fx_reference_count"],1)
+                request.body={"action":"nordnet_csv_commit","data":{**request.body["data"],"preview_token":first["preview_token"],"reviewed":True}}
+                saved=json.loads(asyncio.run(PortfolioView().post(request)).text)
+            self.assertEqual(saved["fx_status"],"confirmed")
+            self.assertEqual(book.snapshot()["event_count"],2)
+            self.assertEqual(len(fx.collect(book.snapshot(True),None,datetime.now(timezone.utc))["market"]),1)
 
     def test_private_status_and_preview(self):
         for view, expected in (("revolut_x_status", {"mode":"read_only_preview"}),

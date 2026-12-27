@@ -5,9 +5,11 @@ from datetime import datetime
 from decimal import Decimal, localcontext
 from io import StringIO
 import re
+import sqlite3
 from zoneinfo import ZoneInfo
 
 from .ledger import InvalidJournal, digest
+from .historical_fx import event_key
 
 HEADER = ("Id|Bokföringsdag|Affärsdag|Likviddag|Depå|Transaktionstyp|Värdepapper|ISIN|Antal|Kurs|Ränta|"
           "Total Avgift|Valuta|Belopp|Valuta|Inköpsvärde|Valuta|Resultat|Valuta|Totalt antal|Saldo|"
@@ -54,13 +56,13 @@ def check_overlap(events, other):
     check(not signatures(events) & signatures(other), "Possible PP and Nordnet overlap")
 
 
-def preview(ledger, files, mappings, available, journal, token=None, reviewed=False):
+def preview(ledger, files, mappings, available, journal, token=None, reviewed=False, fx_store=None):
     with localcontext() as ctx:
         ctx.prec = 70
-        return _preview(ledger, files, mappings, available, journal, token, reviewed)
+        return _preview(ledger, files, mappings, available, journal, token, reviewed, fx_store)
 
 
-def _preview(ledger, files, mappings, available, journal, token, reviewed):
+def _preview(ledger, files, mappings, available, journal, token, reviewed, fx_store):
     rows = statement(files)
     check(isinstance(mappings, dict))
     account = "nordnet:" + digest(rows[0][4])[:32]
@@ -137,10 +139,23 @@ def _preview(ledger, files, mappings, available, journal, token, reviewed):
     expected = digest([plan,summaries,journal["event_count"]])
     if token is not None:
         check(reviewed is True and token==expected, "Review required or statement/journal changed")
+    rates=[{"key":event_key(e),"rate":row["rate"],"trade_date":row["date"]}
+           for e,row in zip(events,summaries) if row.get("currency")=="USD"]
+    if fx_store:
+        check_journal={**journal,"events":journal["events"]+events}
+        fx_store.match_nordnet_rates(check_journal,rates,preview=True)
     result = ledger.import_batch(plan,preview=token is None,exclusive_account=account,
                                  expected_event_count=journal["event_count"])
+    fx_status="preview" if fx_store else "unavailable"
+    if token is not None and fx_store:
+        try:
+            fx_store.match_nordnet_rates(ledger.snapshot(include_events=True),rates,preview=False)
+            fx_status="confirmed"
+        except (OSError,ValueError,InvalidJournal,sqlite3.Error):
+            fx_status="retry_required"
     for row, receipt in zip(summaries,result):
         row["status"] = "new" if receipt["status"]=="inserted" else "matched"
     new = sum(r["status"]=="new" for r in summaries)
     return dict(nordnet=True,account=name,rows=summaries,choices=choices,flow_matches=[],
-                preview_token=expected,committed=token is not None,new_count=new,matched_count=len(rows)-new)
+                preview_token=expected,committed=token is not None,new_count=new,matched_count=len(rows)-new,
+                fx_status=fx_status,fx_reference_count=len(rates))

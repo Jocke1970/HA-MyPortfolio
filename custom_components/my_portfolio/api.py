@@ -202,7 +202,7 @@ class PortfolioView(HomeAssistantView):
                     pass
                 journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
                 if body["action"].startswith("nordnet_csv_"):
-                    result=await hass.async_add_executor_job(nordnet_preview,ledger,d["files"],d["mappings"],available,journal,d.get("preview_token"),d.get("reviewed",False))
+                    result=await hass.async_add_executor_job(nordnet_preview,ledger,d["files"],d["mappings"],available,journal,d.get("preview_token"),d.get("reviewed",False),runtime.historical_fx)
                     return self._response(result)
                 result=await hass.async_add_executor_job(csv_preview,ledger,d["files"],d["timezone"],d["mappings"],available,journal,d.get("preview_token"),d.get("reviewed",False),runtime.historical_fx)
                 return self._response(result)

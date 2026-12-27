@@ -3,11 +3,14 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+import sqlite3
 
 from custom_components.my_portfolio.cost_basis import positions
 from custom_components.my_portfolio.dashboard import build_dashboard
 from custom_components.my_portfolio.ledger import Ledger, InvalidJournal
 from custom_components.my_portfolio.nordnet_csv import HEADER, check_overlap, preview
+from custom_components.my_portfolio.historical_fx import HistoricalFX, event_key
 
 ISIN = "US0000000001"
 MID = "equity:XNAS:DEMO"
@@ -58,6 +61,55 @@ class NordnetTest(unittest.TestCase):
         self.assertEqual(p["choices"][ISIN]["currency"],"USD")
         self.assertEqual(p["choices"][ISIN]["options"],[])
         self.assertEqual(self.book.snapshot()["event_count"],0)
+
+    def test_reviewed_statement_fx_can_complete_existing_trade_without_rebooking(self):
+        # Import using the old behavior first, as for an existing installation.
+        original=self.review()
+        self.review(token=original["preview_token"],reviewed=True)
+        journal=self.book.snapshot(True)
+        fx=HistoricalFX(self.book.path.parent)
+        args=(self.book,[export(BUY,DEPOSIT)],{}, {"DEMO":{MID}},journal)
+        p=preview(*args,fx_store=fx)
+        self.assertEqual(p["matched_count"],2);self.assertEqual(p["fx_reference_count"],1)
+        with sqlite3.connect(fx.path) as db:self.assertEqual(db.execute("SELECT count(*) FROM evidence").fetchone()[0],0)
+        saved=preview(*args,token=p["preview_token"],reviewed=True,fx_store=fx)
+        self.assertEqual(saved["fx_status"],"confirmed")
+        self.assertEqual(self.book.snapshot(True),journal)
+        data=fx.collect(journal,None,datetime.now(timezone.utc))
+        trade=next(e for e in journal["events"] if e["kind"]=="buy")
+        reference=data["market"][event_key(trade)]
+        self.assertEqual(reference["rate"],"10")
+        self.assertEqual(reference["trade_date"],"2025-01-03")
+        self.assertNotIn("observed_at",reference)
+        basis=positions(journal,datetime.now(timezone.utc),data)[(trade["scope"],next(p["asset"] for p in trade["postings"] if p["asset"]!="cash:SEK"))]
+        self.assertEqual(basis["costs"]["SEK"],Decimal("203.01"))
+        self.assertEqual(basis["costs"]["USD"],Decimal("20.301"))
+        self.assertTrue(basis["market_fx"]["USD"])
+        replay=preview(*args,fx_store=fx)
+        self.assertEqual(preview(*args,token=replay["preview_token"],reviewed=True,fx_store=fx)["new_count"],0)
+        with sqlite3.connect(fx.path) as db:self.assertEqual(db.execute("SELECT count(*) FROM evidence").fetchone()[0],1)
+        changed=export(BUY.replace("46,99|10|||||", "46,99|10,00001|||||"),DEPOSIT)
+        with self.assertRaises(InvalidJournal):
+            preview(self.book,[changed],{}, {"DEMO":{MID}},journal,fx_store=fx)
+        self.assertEqual(self.book.snapshot(True),journal)
+
+    def test_fx_write_failure_is_retryable_without_duplicate_events(self):
+        fx=HistoricalFX(self.book.path.parent)
+        args=(self.book,[export(BUY,DEPOSIT)],{}, {"DEMO":{MID}},self.book.snapshot(True))
+        p=preview(*args,fx_store=fx)
+        real=fx.match_nordnet_rates
+        def fail_final(journal,matches,*,preview):
+            if not preview:raise OSError("temporary")
+            return real(journal,matches,preview=True)
+        with patch.object(fx,"match_nordnet_rates",side_effect=fail_final):
+            result=preview(*args,token=p["preview_token"],reviewed=True,fx_store=fx)
+        self.assertEqual(result["fx_status"],"retry_required")
+        journal=self.book.snapshot(True);self.assertEqual(journal["event_count"],2)
+        args=(self.book,[export(BUY,DEPOSIT)],{}, {"DEMO":{MID}},journal)
+        p=preview(*args,fx_store=fx)
+        result=preview(*args,token=p["preview_token"],reviewed=True,fx_store=fx)
+        self.assertEqual((result["new_count"],result["fx_status"]),(0,"confirmed"))
+        self.assertEqual(self.book.snapshot(True),journal)
 
     def test_invalid(self):
         for bad in [BUY.replace("46,99","46,98"), BUY.replace("KÖPT","OKÄND"),

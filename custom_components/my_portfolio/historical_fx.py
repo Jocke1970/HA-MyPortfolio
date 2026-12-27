@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, localcontext
 import json
 from pathlib import Path
+from zoneinfo import ZoneInfo
 import sqlite3
 
 from .ledger import digest, decimal_text, InvalidJournal
@@ -34,6 +35,9 @@ def mi_path(hass):
 
 
 def eligible(event, asset):
+    # Nordnet statements provide rounded FX references for trades only.
+    if event["source"]=="nordnet_csv":
+        return event["kind"] in ("buy","sell") and asset=="cash:SEK"
     # PP cash deposit timestamps are date-only/manual records, NOT bank-time proof.
     if event["source"] in ("portfolio_performance","revolut_trading_csv") and event["kind"] not in ("buy","sell"):
         return False
@@ -86,6 +90,10 @@ class HistoricalFX:
                     if src.execute("PRAGMA user_version").fetchone()[0]!=1:
                         raise ValueError("Unsupported MarketInsights store")
                     for k,e in missing.items():
+                        # Nordnet export dates have no execution time. Never
+                        # manufacture a reference at midnight from market data.
+                        if e["source"]=="nordnet_csv":
+                            continue
                         at=datetime.fromisoformat(e["at"])
                         if at<=now:
                             q=prior_quote(src,at)
@@ -162,6 +170,38 @@ class HistoricalFX:
                 raise InvalidJournal("Existing flow evidence differs; explicit correction workflow required")
             db.execute("INSERT OR IGNORE INTO external_flow VALUES (?,?)",(key,payload))
         return {"confirmed":True,"duplicate":old is not None}
+
+    def match_nordnet_rates(self,journal,matches,*,preview):
+        """Store reviewed rounded statement rates, without assigning a trade time."""
+        events={event_key(e):e for e in journal.get("events",[])}
+        with closing(self.connect()) as db,db:
+            db.execute("BEGIN IMMEDIATE")
+            inserted=0
+            for m in matches:
+                e=events.get(m["key"])
+                if (not e or e["source"]!="nordnet_csv" or e["kind"] not in ("buy","sell")
+                        or not any(p["asset"]=="cash:SEK" for p in e["postings"])):
+                    raise InvalidJournal("Nordnet FX event no longer exists")
+                try:
+                    day=datetime.fromisoformat(e["at"]).astimezone(ZoneInfo("Europe/Stockholm")).date().isoformat()
+                    rate=Decimal(decimal_text(m["rate"]))
+                    if day!=m["trade_date"] or rate<=0:
+                        raise ValueError()
+                except (ValueError,TypeError,ArithmeticError):
+                    raise InvalidJournal("Invalid Nordnet FX evidence") from None
+                payload=json.dumps({"rate":str(rate),"trade_date":day,"source":"nordnet_csv",
+                    "method":"rounded_statement_reference","pair":"USD/SEK"},sort_keys=True)
+                old=db.execute("SELECT payload FROM evidence WHERE event_key=?",(m["key"],)).fetchone()
+                if old:
+                    prior=json.loads(old[0])
+                    if prior.get("method")!="rounded_statement_reference" or prior.get("trade_date")!=day or Decimal(prior.get("rate","0"))!=rate:
+                        raise InvalidJournal("Existing Nordnet FX evidence differs; review required")
+                    continue
+                db.execute("INSERT INTO evidence VALUES (?,?)",(m["key"],payload))
+                inserted+=1
+            if preview:
+                db.rollback()
+        return inserted
 
     def match_flows(self,journal,matches,*,preview):
         events={event_key(e):e for e in journal.get("events",[])}

@@ -52,6 +52,22 @@ class HistoricalFXTest(unittest.TestCase):
         self.assertEqual(self.store.collect({"events":[e]},self.path,NOW)["market"],{})
         self.assertEqual(self.store.collect(self.j,Path(self.tmp.name)/"missing.db",NOW)["market"],{})
         self.assertFalse((Path(self.tmp.name)/"missing.db").exists())
+    def test_revolut_x_reuses_available_historical_reference_for_purchase_and_flow(self):
+        events=[example("deposit","revolut_x","fund",self.at,[("cash:SEK","100")],"revx:book"),
+                example("buy","revolut_x","buy",self.at,[("cash:SEK","-100"),("revx:BTC","1")],"revx:book")]
+        e=self.store.collect({"events":events},self.path,NOW)
+        for event in events:
+            self.assertEqual(e["market"][event_key(event)]["rate"],"10")
+            self.assertEqual(converted(event["postings"][0],event,"USD",e)[0],Decimal(event["postings"][0]["amount"])/10)
+        self.assertEqual(e["missing_reference_times"],[])
+
+    def test_nordnet_date_only_does_not_invent_midnight_market_reference(self):
+        event=example("buy","nordnet_csv","nordnet",self.at,[("cash:SEK","-100"),("nordnet:s","1")],"nordnet:a")
+        data=self.store.collect({"events":[event]},self.path,NOW)
+        self.assertEqual(data["candidate_count"],1)
+        self.assertNotIn(event_key(event),data["market"])
+        self.assertIsNone(converted(event["postings"][0],event,"USD",data)[0])
+
     def test_actual_deposit_confirmation_exact_and_immutable(self):
         k=event_key(self.deposit)
         self.assertTrue(self.store.confirm_flow(self.j,k,"1050.33","Reviewed bank statement")["confirmed"])

@@ -137,7 +137,7 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  card._importsOpen=true;card._importTab="flows";card._flowOpen=true;card._render();
  assert.match(card.shadowRoot.innerHTML,/Totalt resultat/);
  assert.match(card.shadowRoot.innerHTML,/class="gain">[^<]+\(\+12 %\)/);
- assert.match(card.shadowRoot.innerHTML,/Historisk marknads-FX/);
+ assert.match(card.shadowRoot.innerHTML,/Historisk referenskurs/);
  assert.match(card.shadowRoot.innerHTML,/data-act="flowconfirm"[^>]+disabled/);
  await card._confirmFlow("fake");assert(!calls.some(x=>x[2]?.action==="confirm_external_flow"));
  const nn=new Card();nn.setConfig({language:"sv"});nn._csvOpen=true;nn._render=()=>{};
@@ -340,5 +340,12 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(accHtml,/Old broker label/);assert.doesNotMatch(accHtml,/Nordnet · …1234/);
  assert.doesNotMatch(byAccount._accountBadge(aLegacy),/revolut.svg|nordnet.webp/);
  const dangerous={...aNord,account:"<script>bad</script>"};assert.doesNotMatch(byAccount._accountBadge(dangerous),/<script>/);
+ // A broker FX write failure retains the files for a safe reviewed retry.
+ const fxRetry=new Card();fxRetry.setConfig({language:"sv"});fxRetry._render=()=>{};fxRetry._load=async()=>{};
+ fxRetry._csvFiles=["Id\tBokföringsdag synthetic"];fxRetry._csvNames=["statement.csv"];
+ fxRetry._csvPreview={preview_token:"reviewed",unresolved:[]};fxRetry._csvReviewed=true;
+ fxRetry._hass={callApi:async(method,url,body)=>{assert.equal(body.action,"nordnet_csv_commit");return {new_count:2,matched_count:0,fx_status:"retry_required"};}};
+ await fxRetry._reviewCsv(true);assert.equal(fxRetry._csvFiles.length,1);
+ assert.match(fxRetry._csvMessage,/Kursunderlag kunde inte sparas/);assert.equal(fxRetry._csvPreview,null);
  console.log("Frontend regression: currency, escaped content, chart, expansion, cooldown, missing valuation OK");
 })().catch(e=>{console.error(e);process.exitCode=1;});
