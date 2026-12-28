@@ -190,6 +190,23 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(dailyHtml,/US\$/);assert.doesNotMatch(dailyHtml,/≈ ≈/);
  assert.doesNotMatch(dailyHtml,/data-basis="incl"/);
  assert(dailyCalls.some(url=>url.includes("myportfolio_sources")));
+ // Daily close and cost basis use the history currency and the exchange date.
+ const dailyWithBasis={...dailyRow,cost_basis:{currencies:{...dailyRow.cost_basis.currencies,USD:{average:"2.40",average_ex_fees:null,invested:"2.40"}},timeline:[{at:"2026-01-01T18:00:00Z",kind:"buy",average:{USD:"2.40"},average_ex_fees:{USD:null}}]}};
+ const dailyPlot=dailyCard._assetCharts.get(dailyRow.instrument_id+":SEK:7D");
+ dailyPlot.timezone="America/New_York";
+ const purchaseHtml=dailyCard._row(dailyWithBasis,0);
+ assert.match(purchaseHtml,/data-basis="incl"/);assert.doesNotMatch(purchaseHtml,/data-basis="excl"/);
+ assert.match(purchaseHtml,/Inkl\. avgifter/);assert.match(purchaseHtml,/2,40\s*US\$/);
+ assert.match(purchaseHtml,/Inköp visas per börsdag/);assert.match(purchaseHtml,/>K<\/text>/);
+ assert.match(purchaseHtml, /fill="#f06674"/);
+ const mapped=dailyCard._dailyTimeline([{at:"2026-01-02T02:00:00Z",kind:"buy"}],"America/New_York");
+ assert.equal(mapped[0].at,"2026-01-01T00:00:00Z");
+ assert.equal(dailyCard._dailyTimeline([],"not/a-timezone"),null);
+ dailyCard._hiddenBasis.set("demo",new Set(["incl"]));
+ assert.doesNotMatch(dailyCard._row(dailyWithBasis,0),/data-basis="incl"/);
+ dailyCard._hiddenBasis.clear();
+ const bothBasis={...dailyWithBasis,cost_basis:{currencies:{USD:{average:"2.40",average_ex_fees:"2.30"}},timeline:[{at:"2025-12-31T18:00:00Z",kind:"buy",average:{USD:"2.40"},average_ex_fees:{USD:"2.30"}}]}};
+ assert.match(dailyCard._row(bothBasis,0),/data-basis="excl"/);
  const missingRow={...dailyRow,fallback:{}};
  assert.doesNotMatch(dailyCard._row(missingRow,0),/≈\s*—/);
  const closeRow={...dailyRow,fallback:{SEK:{kind:"daily_last",value:"20",unit_price:"20",price:"2",currency:"USD",source:"easy_stock",timestamp_kind:"exchange_date",observed_date:"2025-12-30",unrealized:"-1"}}};
