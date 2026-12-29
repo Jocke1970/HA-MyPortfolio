@@ -52,7 +52,9 @@ class SimulationTest(unittest.TestCase):
         result=simulate([statement],'Europe/Stockholm',self.book.snapshot(True),self.fx.path,NOW)
         self.assertTrue(result['simulated'])
         self.assertIn('fx_reference_incompatible',result['blockers'])
-        self.assertIn('cost_basis_unavailable',result['blockers'])
+        # Matched cash funding can supply a cost basis independently, but the
+        # incompatible market reference still blocks replacement.
+        self.assertNotIn('cost_basis_unavailable',result['blockers'])
         self.assertFalse(result['can_apply'])
 
     def test_negative_intermediate_cash_is_reported(self):

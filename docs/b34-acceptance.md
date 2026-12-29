@@ -1,0 +1,5 @@
+# b34 – Revolut USD funding cost
+
+For the identified Revolut stock account, SEK acquisition values may use a weighted average of USD cash funded by matched or explicitly confirmed SEK flows available before each purchase. The calculation is account-local, chronological and includes fees already recorded in the journal. Earlier deposits and purchases affect the remaining USD pool. USD acquisition values and the ledger are unchanged. Where the cash history, transaction order or supported flow evidence is incomplete, the existing historical market reference remains the fallback. Sells and unsupported cash movements end use of the funding pool for later buys until a fuller cash-flow implementation is available. The funding-derived rate remains marked as an approximation and its source is shown.
+
+Verify a USD account with matched deposits and prior purchases, both currencies, missing bank evidence, simultaneous events and an unsupported movement. Check that the existing journal, bank evidence, holdings and historical price observations are not modified. The fee amount is never inferred or added from a CSV that lacks a separate fee.

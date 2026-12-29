@@ -209,6 +209,10 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(dailyCard._row(bothBasis,0),/data-basis="excl"/);
  const missingRow={...dailyRow,fallback:{}};
  assert.doesNotMatch(dailyCard._row(missingRow,0),/≈\s*—/);
+ const fundingRow={...dailyRow,cost_basis:{currencies:{SEK:{average:"91",invested:"264.84",market_fx:true}},timeline:[{at:"2025-12-31T12:00:00Z",kind:"buy",fx_reference:{source:"revolut_cash_funding",rate:"10.5935"}}]}};
+ const fundingHtml=dailyCard._row(fundingRow,0);
+ assert.match(fundingHtml,/Genomsnittlig valutakurs från matchade insättningar/);
+ assert.match(fundingHtml,/USD\/SEK 10,5935/);
  const closeRow={...dailyRow,fallback:{SEK:{kind:"daily_last",value:"20",unit_price:"20",price:"2",currency:"USD",source:"easy_stock",timestamp_kind:"exchange_date",observed_date:"2025-12-30",unrealized:"-1"}}};
  const closeHtml=dailyCard._row(closeRow,0);
  assert.match(closeHtml,/Dagsstängning/);assert.match(closeHtml,/2025-12-30/);

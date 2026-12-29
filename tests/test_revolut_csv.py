@@ -50,6 +50,18 @@ class CsvTest(unittest.TestCase):
         self.assertEqual(self.run_preview(token=p["preview_token"],reviewed=True)["flow_status"],"confirmed")
         self.assertEqual(self.l.snapshot()["event_count"],3)
         self.assertEqual({Decimal(x["sek_amount"]) for x in self.fx.collect(self.l.snapshot(include_events=True),None,NOW)["external"].values()},{Decimal("201"),Decimal("303")})
+    def test_matched_broker_csv_flows_fund_existing_and_new_buys(self):
+        from custom_components.my_portfolio.cost_basis import positions
+        self.pp()
+        statement=TRADES+"2020-01-03T10:00:00Z,DEMO,BUY - MARKET,1,USD 5,USD 5.50,USD,0.1\n"
+        p=self.run_preview(statement)
+        self.run_preview(statement,p["preview_token"],True)
+        journal=self.l.snapshot(include_events=True)
+        basis=positions(journal,NOW,self.fx.collect(journal,None,NOW))[(AC["id"],"pp:security")]
+        self.assertEqual(basis["costs"]["USD"],Decimal("36.50"))
+        self.assertEqual(basis["costs"]["SEK"],Decimal("36.50")*Decimal("10.08"))
+        self.assertEqual(len(basis["series"]),2)
+        self.assertTrue(all(x["fx_reference"]["source"]=="revolut_cash_funding" for x in basis["series"]))
     def test_new_and_incremental_csv(self):
         p=self.run_preview()
         self.assertEqual(p["new_count"],3)
