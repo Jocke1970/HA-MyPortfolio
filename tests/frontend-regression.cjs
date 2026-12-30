@@ -43,7 +43,7 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.equal(saved.data.key,key);
  await card._load();
  assert.match(card.shadowRoot.innerHTML,/100,00/);
- assert.match(card.shadowRoot.innerHTML,/Aktier inkl. kontanter/);
+ assert.match(card.shadowRoot.innerHTML,/Aktier &amp; fonder inkl. kontanter/);
  card._click({target:{closest:()=>({dataset:{act:"historygroup",value:"equity"}})}});
  assert.equal(card._historyGroup,"equity");
  assert(calls.some(x=>x[1].includes("group=equity")));
@@ -213,6 +213,10 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  const fundingHtml=dailyCard._row(fundingRow,0);
  assert.match(fundingHtml,/Genomsnittlig valutakurs från matchade insättningar/);
  assert.match(fundingHtml,/USD\/SEK 10,5935/);
+ const fundRow={...dailyRow,kind:"fund",symbol:"0P0001M5YO.ST",instrument_id:"fund:IE00BNNLSK63"};
+ assert.match(dailyCard._row(fundRow,0),/HA-sensor · kursdatum saknas/);
+ const fundPreview=dailyCard._nordnetRows({choices:{IE00BNNLSK63:{kind:"fund",name:"Nordnet Teknologi Index",symbol:"0P0001M5YO.ST",currency:"SEK",options:[]}},rows:[]});
+ assert.match(fundPreview,/Fond/);assert.match(fundPreview,/Koppla en matchande HA-sensor/);assert.doesNotMatch(fundPreview,/data-nordnet=/);
  const closeRow={...dailyRow,fallback:{SEK:{kind:"daily_last",value:"20",unit_price:"20",price:"2",currency:"USD",source:"easy_stock",timestamp_kind:"exchange_date",observed_date:"2025-12-30",unrealized:"-1"}}};
  const closeHtml=dailyCard._row(closeRow,0);
  assert.match(closeHtml,/Dagsstängning/);assert.match(closeHtml,/2025-12-30/);
@@ -344,6 +348,10 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(htmlSplit,/Nordnet<\/span><\/small><small>50 SEK/);assert.match(htmlSplit,/Revolut<\/span><\/small><small>5 USD/);
  assert.match(htmlSplit,/Växelkurs/);assert.match(htmlSplit,/Innehav · 1/);
  split._filter="crypto";split._render();assert.match(split.shadowRoot.innerHTML,/Innehav · 0/);assert.match(split.shadowRoot.innerHTML,/Kontanter · 2/);
+ const nordFund={...stockNok,key:"fund",name:"Nordnet Teknologi Index",symbol:"0P0001M5YO.ST",kind:"fund",instrument_id:"fund:IE00BNNLSK63"};
+ split._data.holdings=[stockNok,nordFund,cashSek,cashUsd];split._filter="fund";split._render();
+ assert.match(split.shadowRoot.innerHTML,/Innehav · 1/);assert.match(split.shadowRoot.innerHTML,/<b>Nordnet Teknologi Index<\/b>/);
+ assert.doesNotMatch(split.shadowRoot.innerHTML,/<b>Nokia<\/b>/);
  const missingCash={...cashUsd,values:{SEK:null,USD:"5"},prices:{SEK:null,USD:"1"}};
  assert.match(split._cashRow(missingCash),/Valutakurs saknas/);
  split._data.holdings=[cashSek,cashUsd];split._filter="all";split._currency="USD";split._render();

@@ -78,7 +78,7 @@ def normalize_account(row):
 def normalize_asset(row):
     fields(row, ("id", "name", "symbol", "kind"), ("market_id",))
     kind = row["kind"]
-    if kind not in ("cash", "equity", "crypto"):
+    if kind not in ("cash", "equity", "crypto", "fund"):
         raise InvalidJournal("Invalid asset class")
     aid, symbol = ident(row["id"]), label(row["symbol"])
     market = row.get("market_id")

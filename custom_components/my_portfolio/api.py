@@ -22,7 +22,7 @@ from .legacy_simulation import simulate as legacy_simulate
 
 def transaction_page(journal,offset,filter_kind):
     from decimal import Decimal, localcontext
-    if filter_kind not in ("all","equity","crypto","deposit","withdrawal"):
+    if filter_kind not in ("all","equity","fund","crypto","deposit","withdrawal"):
         raise InvalidJournal("Invalid transaction filter")
     accounts={a["id"]:a["name"] for a in journal["accounts"]}
     assets={a["id"]:a for a in journal["assets"]}

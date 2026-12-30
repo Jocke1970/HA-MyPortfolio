@@ -17,7 +17,19 @@ http = ModuleType("homeassistant.components.http")
 http.HomeAssistantView = type("HomeAssistantView", (), {})
 with patch.dict(sys.modules, {"homeassistant": ha, "homeassistant.components": components,
                               "homeassistant.components.http": http}):
-    PortfolioView = importlib.import_module("custom_components.my_portfolio.api").PortfolioView
+    api_module = importlib.import_module("custom_components.my_portfolio.api")
+    PortfolioView = api_module.PortfolioView
+
+
+class FundTransactionTest(unittest.TestCase):
+    def test_fund_filter_includes_fund_trades(self):
+        journal={"accounts":[{"id":"a","name":"Nordnet"}],
+                 "assets":[{"id":"cash:SEK","kind":"cash","symbol":"SEK"},{"id":"f","kind":"fund","symbol":"0P0001M5YO.ST"}],
+                 "events":[{"at":"2026-01-01T00:00:00+00:00","kind":"buy","source":"nordnet_csv","postings":[
+                     {"account":"a","asset":"cash:SEK","amount":"-100","role":"principal"},
+                     {"account":"a","asset":"f","amount":"0.4","role":"principal"}]}]}
+        self.assertEqual(api_module.transaction_page(journal,0,"fund")["count"],1)
+        self.assertEqual(api_module.transaction_page(journal,0,"equity")["count"],0)
 
 
 class Request(dict):

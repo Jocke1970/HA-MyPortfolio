@@ -17,6 +17,7 @@ MID = "equity:XNAS:DEMO"
 DEPOSIT = "1|2025-01-02|2025-01-02|2025-01-02|111111|REALTIDSINSÄTTNING||||||||250|SEK||||||250||Test|||||||"
 BUY = "2|2025-01-03|2025-01-03|2025-01-06|111111|KÖPT|Demo|US0000000001|2|10|0|3|SEK|-203,01|SEK|20,30|USD|||2|46,99|10|||||3|SEK||"
 SELL = "3|2025-01-06|2025-01-06|2025-01-08|111111|SÅLT|Demo|US0000000001|1|11|0|3|SEK|107|SEK|10|USD|||1|153,99|10|||||3|SEK||"
+FUND_BUY = "2|2025-01-03|2025-01-03|2025-01-06|111111|KÖPT|Nordnet Teknologi Index|IE00BNNLSK63|0,4|250|0|0|SEK|-100|SEK|100|SEK|||0,4|150|1|||||0|SEK||"
 
 
 def export(*rows):
@@ -54,6 +55,32 @@ class NordnetTest(unittest.TestCase):
         self.review(extended,p["preview_token"],True)
         self.assertEqual(self.book.snapshot()["event_count"],3)
         self.assertRaises(InvalidJournal,check_overlap,j["events"],j["events"])
+
+    def test_known_fund_is_previewed_and_booked_as_fund(self):
+        text=export(FUND_BUY,DEPOSIT)
+        previewed=self.review(text)
+        row=previewed["rows"][-1]
+        self.assertEqual((row["asset_kind"],row["isin"]),("fund","IE00BNNLSK63"))
+        self.assertEqual(previewed["choices"][row["isin"]]["symbol"],"0P0001M5YO.ST")
+        self.assertEqual(self.book.snapshot()["event_count"],0)
+        self.review(text,previewed["preview_token"],True)
+        journal=self.book.snapshot(True)
+        fund=next(a for a in journal["assets"] if a["kind"]=="fund")
+        self.assertEqual((fund["market_id"],fund["symbol"]),("fund:IE00BNNLSK63","0P0001M5YO.ST"))
+        basis=positions(journal,datetime.now(timezone.utc))[(fund["id"].split(":IE00")[0],fund["id"])]
+        self.assertEqual((basis["quantity"],basis["costs"]["SEK"]),(Decimal("0.4"),Decimal("100")))
+        dashboard=build_dashboard([],{},[],datetime.now(timezone.utc),{},journal["event_count"],journal)
+        self.assertEqual(next(r for r in dashboard["holdings"] if r["kind"]=="fund")["quantity"],"0.4")
+        replay=self.review(text)
+        self.assertEqual((replay["new_count"],replay["matched_count"]),(0,2))
+        self.review(text,replay["preview_token"],True)
+        self.assertEqual(self.book.snapshot(True),journal)
+
+    def test_fund_does_not_accept_other_currency_or_mapping(self):
+        text=export(FUND_BUY,DEPOSIT)
+        with self.assertRaises(InvalidJournal):
+            self.review(text,mappings={"IE00BNNLSK63":"equity:XNAS:DEMO"})
+        self.assertEqual(self.book.snapshot()["event_count"],0)
 
     def test_unmapped_usd_instrument_keeps_isin_available_for_review(self):
         p=preview(self.book,[export(BUY,DEPOSIT)],{}, {}, self.book.snapshot(True))

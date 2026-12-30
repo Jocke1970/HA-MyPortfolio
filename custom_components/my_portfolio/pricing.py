@@ -39,7 +39,10 @@ def sensor_quote(state, row, now):
         return None
     at = time_at(attrs["observed_at"]) if "observed_at" in attrs else state.last_updated
     price = number(state.state)
-    if (not at or at.utcoffset() is None or not timedelta(0)<=now-at<=SENSOR_AGE
+    # Fund NAV is published daily, and HA update time is not the NAV date.
+    # Retain a fund sensor reading for up to seven days as an estimated value.
+    max_age=MAX_AGE if row.get("kind")=="fund" else SENSOR_AGE
+    if (not at or at.utcoffset() is None or not timedelta(0)<=now-at<=max_age
             or price is None or not Decimal("1e-18")<=price<Decimal("1e20")):
         return None
     return dict(price=str(price), currency=unit, at=at.isoformat(), source=state.entity_id, kind="sensor")

@@ -21,6 +21,33 @@ from test_dashboard import NOW, state, balance, dash
 
 
 class PricingTest(unittest.IsolatedAsyncioTestCase):
+    def test_user_reviewed_fund_sensor_requires_matching_symbol_currency_and_age(self):
+        fund={"kind":"fund","symbol":"0P0001M5YO.ST","instrument_id":"fund:IE00BNNLSK63"}
+        sensor=NS(state="303.79",entity_id="sensor.0p0001m5yo_st",last_updated=NOW,
+                  attributes={"symbol":"0P0001M5YO.ST","currency":"SEK","unit_of_measurement":"SEK"})
+        q=sensor_quote(sensor,fund,NOW)
+        self.assertEqual((q["price"],q["currency"],q["kind"]),("303.79","SEK","sensor"))
+        sensor.last_updated=NOW-timedelta(days=3)
+        self.assertIsNotNone(sensor_quote(sensor,fund,NOW))
+        sensor.last_updated=NOW-timedelta(days=8)
+        self.assertIsNone(sensor_quote(sensor,fund,NOW))
+        sensor.last_updated=NOW
+        sensor.attributes["symbol"]="OTHER";self.assertIsNone(sensor_quote(sensor,fund,NOW))
+        sensor.attributes["symbol"]=fund["symbol"];sensor.attributes["currency"]="USD"
+        self.assertIsNone(sensor_quote(sensor,fund,NOW))
+
+    async def test_fund_sensor_can_be_linked_and_valued(self):
+        fund={"key":"nordnet:test:IE00BNNLSK63","kind":"fund","symbol":"0P0001M5YO.ST",
+              "instrument_id":"fund:IE00BNNLSK63","quantity":"0.4","values":{"SEK":None,"USD":None},
+              "rule":{},"cost_basis":{"currencies":{"SEK":{"invested":"100"}}}}
+        self.sensor=NS(state="303.79",entity_id="sensor.0p0001m5yo_st",last_updated=NOW,
+                       attributes={"symbol":"0P0001M5YO.ST","currency":"SEK","unit_of_measurement":"SEK"})
+        body={"key":fund["key"],"sensor":self.sensor.entity_id,"price":"","currency":"SEK"}
+        await configure(self.hass,self.runtime,body,{"holdings":[fund]},NOW)
+        self.assertEqual(settings(self.store)[fund["key"]]["sensor"],self.sensor.entity_id)
+        apply(fund,[],NOW,sensor_quote(self.sensor,fund,NOW),[],None)
+        self.assertEqual(Decimal(fund["fallback"]["SEK"]["value"]),Decimal("121.516"))
+        self.assertEqual(Decimal(fund["fallback"]["SEK"]["unrealized"]),Decimal("21.516"))
     def test_estimated_unrealized_does_not_depend_on_cash_flow_conversion(self):
         def case(scope=True, missing_basis=False):
             currencies=("SEK","USD")

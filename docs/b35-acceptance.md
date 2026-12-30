@@ -1,0 +1,5 @@
+# b35 – initial Nordnet fund support
+
+The Nordnet importer recognizes the user-identified ISIN IE00BNNLSK63 as a fund with the verified Easy Stock symbol 0P0001M5YO.ST. It retains the existing preview, confirmation, duplicate and cash-balance checks, and includes the fund in position and performance calculations. The Funds filter is separate. Once booked, the user can link a matching SEK Home Assistant sensor in Fallback prices; the sensor symbol and currency are checked. Sensor update time is not the NAV date; the UI says the price date is unavailable. A fund sensor reading is accepted for up to seven days as an estimated fallback. No fund history or MarketInsights registration is claimed.
+
+The import tests use synthetic Nordnet rows because no actual fund purchase was available. Verify the real export in preview before booking. Other fund identities and fund-specific Nordnet transaction types need future support; other ISINs retain the existing equity import behavior and must not be assumed to have fund support. Existing assets and transactions are unchanged. b35 also includes the unreleased b34 Revolut funding-cost calculation.

@@ -19,6 +19,9 @@ TYPES = {"REALTIDSINSÄTTNING":"deposit", "INSÄTTNING":"deposit", "UTTAG":"with
          "KÖPT":"buy", "SÅLT":"sell"}
 STOCKHOLM = ZoneInfo("Europe/Stockholm")
 SYMBOLS = {"US80004C2008": "SNDK"}
+# Verified with the user and the fund's published ISIN. Other instruments are
+# not classified as funds by name or by a coincidental symbol.
+FUNDS = {"IE00BNNLSK63": {"symbol":"0P0001M5YO.ST", "currency":"SEK"}}
 
 
 def check(condition, message="Invalid Nordnet transaction export"):
@@ -114,17 +117,24 @@ def _preview(ledger, files, mappings, available, journal, token, reviewed, fx_st
             if aid in known:
                 assets[aid] = known[aid]
             elif aid not in assets:
-                symbol = SYMBOLS.get(isin)
-                candidates = sorted(mid for mid,sym in options.items() if not symbol or sym==symbol) if r[16]=="USD" else []
-                mapping = mappings.get(isin)
-                check(mapping is None or isinstance(mapping,str) and mapping in candidates, "Invalid instrument mapping")
-                if r[16] == "USD":
-                    choices[isin] = dict(name=r[6], options=candidates, currency=r[16], symbol=symbol)
-                assets[aid] = dict(id=aid, name=r[6], symbol=options.get(mapping,symbol or isin),
-                                   kind="equity", market_id=mapping)
+                fund=FUNDS.get(isin)
+                if fund:
+                    check(r[16]==fund["currency"], "Fund currency does not match verified identity")
+                    check(isin not in mappings, "Invalid instrument mapping")
+                    assets[aid] = dict(id=aid, name=r[6], symbol=fund["symbol"], kind="fund", market_id="fund:"+isin)
+                    choices[isin] = dict(name=r[6], options=[], currency=r[16], symbol=fund["symbol"], kind="fund")
+                else:
+                    symbol = SYMBOLS.get(isin)
+                    candidates = sorted(mid for mid,sym in options.items() if not symbol or sym==symbol) if r[16]=="USD" else []
+                    mapping = mappings.get(isin)
+                    check(mapping is None or isinstance(mapping,str) and mapping in candidates, "Invalid instrument mapping")
+                    if r[16] == "USD":
+                        choices[isin] = dict(name=r[6], options=candidates, currency=r[16], symbol=symbol)
+                    assets[aid] = dict(id=aid, name=r[6], symbol=options.get(mapping,symbol or isin),
+                                       kind="equity", market_id=mapping)
             posts.append(leg(aid, delta))
             summary.update(ticker=r[6], isin=isin, quantity=str(qty), price=str(price),
-                           currency=r[16], rate=str(rate), market_id=assets[aid].get("market_id"))
+                           currency=r[16], rate=str(rate), market_id=assets[aid].get("market_id"), asset_kind=assets[aid]["kind"])
         else:
             check(not fee and not any(r[6:10]))
         events.append(dict(source="nordnet_csv",scope=account,external_id=digest([account,r[0]]),

@@ -65,7 +65,7 @@ def positions(journal, now, evidence=None):
     assets = {a["id"]:a for a in journal.get("assets",[])}
     events = defaultdict(list)
     for e in journal.get("events",[]):
-        for key in {(p["account"],p["asset"]) for p in e["postings"] if assets.get(p["asset"],{}).get("kind") in ("crypto","equity")}:
+        for key in {(p["account"],p["asset"]) for p in e["postings"] if assets.get(p["asset"],{}).get("kind") in ("crypto","equity","fund")}:
             events[key].append(e)
     results = {}
     with localcontext() as ctx:
