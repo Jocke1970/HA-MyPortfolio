@@ -1,10 +1,13 @@
 """Revolut USD funding is applied per account and in transaction order."""
 from datetime import datetime, timezone
 from decimal import Decimal
+from tempfile import TemporaryDirectory
+from copy import deepcopy
 import unittest
 
 from custom_components.my_portfolio.cost_basis import positions
-from custom_components.my_portfolio.historical_fx import event_key
+from custom_components.my_portfolio.historical_fx import HistoricalFX, event_key
+from custom_components.my_portfolio.ledger import InvalidJournal
 
 NOW=datetime(2027,1,1,tzinfo=timezone.utc)
 ACCOUNT="pp:account"
@@ -55,3 +58,27 @@ class RevolutFundingTest(unittest.TestCase):
         self.nok["at"]=self.d1["at"]
         nok=positions(self.j,NOW,self.e)[(ACCOUNT,"pp:nok")]
         self.assertEqual(nok["costs"]["SEK"],Decimal("25")*Decimal("10.48945"))
+
+    def test_confirmed_fee_adds_excluding_fee_basis_without_changing_total(self):
+        with TemporaryDirectory() as tmp:
+            store=HistoricalFX(tmp);key=event_key(self.nok);before=deepcopy(self.j)
+            self.assertTrue(store.confirm_trade_fee(self.j,key,"0.95")["changed"])
+            self.assertFalse(store.confirm_trade_fee(self.j,key,"0.950")["changed"])
+            collected=store.collect(self.j,None,NOW)
+            self.assertEqual(HistoricalFX(tmp).collect(self.j,None,NOW)["confirmed_trade_fees"][key],"0.95")
+            evidence={**self.e,"confirmed_trade_fees":collected["confirmed_trade_fees"]}
+            nok=positions(self.j,NOW,evidence)[(ACCOUNT,"pp:nok")]
+            row=nok["series"][-1]
+            self.assertEqual(nok["costs"]["USD"],Decimal("25"))
+            self.assertAlmostEqual(Decimal(row["average_ex_fees"]["USD"])*Decimal("2.90458937"),Decimal("24.05"),places=25)
+            rate=Decimal("1557.25")/Decimal("147")
+            self.assertAlmostEqual(Decimal(row["average_ex_fees"]["SEK"])*Decimal("2.90458937"),Decimal("24.05")*rate,places=24)
+            self.assertEqual(row["trade_fee"]["amount"],"0.95")
+            self.assertEqual(self.j,before)
+            self.assertTrue(store.confirm_trade_fee(self.j,key,"0.90")["changed"])
+            self.assertEqual(Decimal(store.collect(self.j,None,NOW)["confirmed_trade_fees"][key]),Decimal("0.90"))
+            for bad in ("-1","25.01","nan"):
+                with self.assertRaises((InvalidJournal,ValueError)):
+                    store.confirm_trade_fee(self.j,key,bad)
+            with self.assertRaises(InvalidJournal):
+                store.confirm_trade_fee(self.j,event_key(self.buy),"0.95")

@@ -82,6 +82,7 @@ class HistoricalFX:
         with closing(self.connect()) as db,db:
             db.execute("CREATE TABLE IF NOT EXISTS evidence (event_key TEXT PRIMARY KEY, payload TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS external_flow (event_key TEXT PRIMARY KEY, payload TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS confirmed_trade_fees (id INTEGER PRIMARY KEY, event_key TEXT NOT NULL, amount TEXT NOT NULL)")
             for table in ("evidence","external_flow"):
                 for action in ("UPDATE","DELETE"):
                     db.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_{table}_{action.lower()} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'immutable FX evidence'); END")
@@ -96,6 +97,7 @@ class HistoricalFX:
         with closing(self.connect()) as db:
             cached={k:json.loads(p) for k,p in db.execute("SELECT event_key,payload FROM evidence")}
             actual={k:json.loads(p) for k,p in db.execute("SELECT event_key,payload FROM external_flow")}
+            fees={k:v for k,v in db.execute("SELECT event_key,amount FROM confirmed_trade_fees ORDER BY id")}
         missing={k:e for k,e in candidates.items() if k not in cached}
         new={}
         if market_path and missing:
@@ -125,11 +127,37 @@ class HistoricalFX:
                 db.executemany("INSERT OR IGNORE INTO evidence VALUES (?,?)",[(k,json.dumps(p)) for k,p in new.items()])
                 cached={k:json.loads(p) for k,p in db.execute("SELECT event_key,payload FROM evidence")}
         return {"market":{k:v for k,v in cached.items() if k in candidates},
-                "external":actual,"candidate_count":len(candidates),
+                "external":actual,"confirmed_trade_fees":fees,"candidate_count":len(candidates),
                 "missing_reference_times":sorted({utc(datetime.fromisoformat(e["at"])) for k,e in candidates.items()
                     if k not in cached and e["source"]=="revolut_x" and e["scope"]=="revx:book"
                     and e["kind"] in ("buy","deposit") and datetime.fromisoformat(e["at"])<=now
                     and any(p["asset"]=="cash:SEK" for p in e["postings"])})}
+
+    def confirm_trade_fee(self,journal,key,amount):
+        """Record an explicitly confirmed fee included in an existing Revolut buy."""
+        if not isinstance(key,str) or not isinstance(amount,str):
+            raise InvalidJournal("Invalid trade fee")
+        event=next((e for e in journal.get("events",[]) if event_key(e)==key),None)
+        if not event or event.get("source")!="revolut_trading_csv" or event.get("kind")!="buy":
+            raise InvalidJournal("No matching Revolut buy")
+        posts=event.get("postings",[])
+        cash=[p for p in posts if p.get("asset")=="cash:USD"]
+        assets={a["id"]:a for a in journal.get("assets",[])}
+        security=[p for p in posts if assets.get(p.get("asset"),{}).get("kind")=="equity"]
+        if (len(posts)!=2 or len(cash)!=1 or len(security)!=1 or cash[0].get("role")!="principal"
+                or security[0].get("role")!="principal" or Decimal(cash[0]["amount"])>=0
+                or Decimal(security[0]["amount"])<=0):
+            raise InvalidJournal("Trade fee is not eligible for confirmation")
+        fee=Decimal(decimal_text(amount))
+        if fee<0 or fee>abs(Decimal(cash[0]["amount"])):
+            raise InvalidJournal("Trade fee exceeds total purchase amount")
+        with closing(self.connect()) as db,db:
+            db.execute("BEGIN IMMEDIATE")
+            previous=db.execute("SELECT amount FROM confirmed_trade_fees WHERE event_key=? ORDER BY id DESC LIMIT 1",(key,)).fetchone()
+            if previous and Decimal(previous[0])==fee:
+                return {"saved":True,"changed":False}
+            db.execute("INSERT INTO confirmed_trade_fees (event_key,amount) VALUES (?,?)",(key,str(fee)))
+        return {"saved":True,"changed":True}
 
     def confirm_reference(self,journal,at,rate,observed_at,reference,now):
         """Fill only missing matching Revolut X purchase/funding reference evidence."""

@@ -220,6 +220,13 @@ class PortfolioView(HomeAssistantView):
                 journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
                 result=await hass.async_add_executor_job(runtime.historical_fx.confirm_flow,journal,d["key"],d["sek_amount"],d["reference"])
                 return self._response(result)
+            if body["action"] == "confirm_trade_fee":
+                d=body["data"]
+                if not isinstance(d,dict) or set(d)!={"key","amount","reviewed"} or d["reviewed"] is not True:
+                    raise InvalidJournal("Explicit fee confirmation required")
+                journal=await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
+                result=await hass.async_add_executor_job(runtime.historical_fx.confirm_trade_fee,journal,d["key"],d["amount"])
+                return self._response(result)
             if body["action"] in ("revx_import_preview","revx_import_commit"):
                 d=body["data"]
                 commit=body["action"]=="revx_import_commit"

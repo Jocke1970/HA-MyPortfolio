@@ -74,6 +74,23 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(response.headers["Cache-Control"], "no-store")
         self.assertEqual(json.loads(response.text), {"result":[{"status":"inserted"}]})
 
+    def test_fee_confirmation_requires_admin_and_review(self):
+        from custom_components.my_portfolio.historical_fx import HistoricalFX, event_key
+        from test_revolut_funding import RevolutFundingTest
+        example=RevolutFundingTest();example.setUp()
+        with tempfile.TemporaryDirectory() as directory:
+            key=event_key(example.nok)
+            body={"action":"confirm_trade_fee","data":{"key":key,"amount":"0.95","reviewed":True}}
+            req=Request(admin=True,body=body);req.ledger.snapshot=lambda include_events=False: example.j
+            rt=req.app["hass"].config_entries.async_entries(None)[0].runtime_data;rt.historical_fx=HistoricalFX(directory)
+            with self.assertRaises(web.HTTPForbidden):
+                asyncio.run(PortfolioView().post(Request(admin=False,body=body)))
+            req.body={"action":"confirm_trade_fee","data":{**body["data"],"reviewed":False}}
+            self.assertEqual(asyncio.run(PortfolioView().post(req)).status,400)
+            req.body=body
+            self.assertEqual(asyncio.run(PortfolioView().post(req)).status,200)
+            self.assertEqual(rt.historical_fx.collect(example.j,None,datetime.now(timezone.utc))["confirmed_trade_fees"][key],"0.95")
+
     def test_invalid_action_and_payload_size(self):
         req = Request(admin=True, body={"action":"trade","data":{}})
         response = asyncio.run(PortfolioView().post(req))

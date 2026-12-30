@@ -95,6 +95,7 @@ def positions(journal, now, evidence=None):
                 times.add(at)
                 delta=sum((Decimal(p["amount"]) for p in inst),Decimal(0))
                 before=qty
+                trade_fee=None
                 if e["kind"]=="buy":
                     if delta<=0 or any(Decimal(p["amount"])>=0 for p in cash):
                         valid=False
@@ -103,6 +104,17 @@ def positions(journal, now, evidence=None):
                     # execution price over only the units actually retained.
                     gross=sum((Decimal(p["amount"]) for p in inst if p.get("role","principal")=="principal"),Decimal(0))
                     split_known = e.get("source")!="revolut_trading_csv" and gross>=delta
+                    fee_record=None
+                    if (e.get("source")=="revolut_trading_csv" and len(posts)==2 and len(cash)==1 and len(inst)==1
+                            and cash[0]["asset"]=="cash:USD" and cash[0].get("role")=="principal" and inst[0].get("role")=="principal"):
+                        key=event_key(e);raw=evidence.get("confirmed_trade_fees",{}).get(key)
+                        trade_fee={"key":key,"currency":"USD","total":str(-Decimal(cash[0]["amount"])),"amount":raw}
+                        try:
+                            value=Decimal(raw) if raw is not None else None
+                            if value is not None and value.is_finite() and Decimal(0)<=value<=-Decimal(cash[0]["amount"]):
+                                fee_record=value;split_known=True
+                        except (ValueError,TypeError,ArithmeticError):
+                            pass
                     for target in costs:
                         total=Decimal(0)
                         principal=Decimal(0)
@@ -116,6 +128,8 @@ def positions(journal, now, evidence=None):
                             if p.get("role")!="fee":
                                 principal-=value
                             estimated[target] |= reference
+                        if fee_record is not None and total is not None:
+                            principal=total*(Decimal(1)-fee_record/-Decimal(cash[0]["amount"]))
                         costs[target]=costs[target]+total if costs[target] is not None and total is not None else None
                         if split_known and total is not None and excluding[target] is not None:
                             excluding[target]+=principal*delta/gross
@@ -141,7 +155,7 @@ def positions(journal, now, evidence=None):
                     ref=ref or evidence.get("market",{}).get(event_key(e))
                 series.append({"at":e["at"],"kind":e["kind"],"average":{c:format(v/qty,"f") if v is not None and qty>0 else None for c,v in costs.items()},
                                "average_ex_fees":{c:format(v/qty,"f") if v is not None and qty>0 else None for c,v in excluding.items()},
-                               "fx_reference":ref})
+                               "fx_reference":ref,"trade_fee":trade_fee})
             if valid and qty>0:
                 results[(account,asset)]={"quantity":qty,"costs":costs,"series":series,"market_fx":estimated}
     return results

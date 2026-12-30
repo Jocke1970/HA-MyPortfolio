@@ -213,6 +213,13 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  const fundingHtml=dailyCard._row(fundingRow,0);
  assert.match(fundingHtml,/Genomsnittlig valutakurs från matchade insättningar/);
  assert.match(fundingHtml,/USD\/SEK 10,5935/);
+ const feeCard=new Card();feeCard.setConfig({language:"sv"});
+ const feeRow={cost_basis:{timeline:[{at:"2026-01-01T10:00:00Z",trade_fee:{key:"fee-key",currency:"USD",total:"25",amount:null}}]}};
+ assert.match(feeCard._tradeFeePanel(feeRow),/Avgifter för Revolut-köp/);
+ assert.match(feeCard._tradeFeePanel(feeRow),/data-fee="fee-key"/);
+ let savedFee=null;feeCard._hass={callApi:async(method,url,body)=>{savedFee=body;return {saved:true};}};feeCard._load=async()=>{};
+ feeCard._feeDrafts.set("fee-key","0,95");await feeCard._saveTradeFee("fee-key");
+ assert.equal(savedFee.action,"confirm_trade_fee");assert.equal(savedFee.data.amount,"0.95");assert.equal(savedFee.data.reviewed,true);
  const fundRow={...dailyRow,kind:"fund",symbol:"0P0001M5YO.ST",instrument_id:"fund:IE00BNNLSK63"};
  assert.match(dailyCard._row(fundRow,0),/HA-sensor · kursdatum saknas/);
  const fundPreview=dailyCard._nordnetRows({choices:{IE00BNNLSK63:{kind:"fund",name:"Nordnet Teknologi Index",symbol:"0P0001M5YO.ST",currency:"SEK",options:[]}},rows:[]});
