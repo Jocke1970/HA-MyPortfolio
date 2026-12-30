@@ -246,18 +246,23 @@ class Valuations:
         at=time_at(data["valuation_as_of"])
         bucket=int(at.timestamp())//900
         payload={"scope":data["scope"],"totals":{c:t["value"] for c,t in data["totals"].items()}, "balance_as_of":data["balance_as_of"]}
+        # Snapshot the cost basis at this time; older valuations cannot be
+        # reconstructed from today's holdings or cash balance.
+        payload["holdings_cost"]={c:p.get("holdings_cost") if p.get("scope_complete") else None
+                                  for c,p in data["performance_summary"].items()}
+        payload["holdings_cost_estimated"]={c:bool(p.get("holdings_cost_estimated")) for c,p in data["performance_summary"].items()}
         with localcontext() as ctx:
             ctx.prec=70
             parts={}
-            for group,origins in (("equity",("pp","revstock","nordnet")),("crypto",("revx",))):
-                rows=[r for r in data["holdings"] if r.get("origin") in origins]
+            for group,origins in (("holdings",None),("equity",("pp","revstock","nordnet")),("crypto",("revx",))):
+                rows=[r for r in data["holdings"] if (r["kind"]!="cash" if group=="holdings" else r.get("origin") in origins)]
                 parts[group]={c:decimal_string(sum((number(r["values"][c]) for r in rows),Decimal(0)))
                     if rows and all(number(r["values"].get(c)) is not None for r in rows) else None for c in CURRENCIES}
             payload["parts"]=parts
             # Keep native verified series intact. Other series are isolated by quality and group.
             extra = {}
-            for group,origins in (("all",None),("equity",("pp","revstock","nordnet")),("crypto",("revx",))):
-                rows=[r for r in data["holdings"] if origins is None or r.get("origin") in origins]
+            for group,origins in (("all",None),("holdings",None),("equity",("pp","revstock","nordnet")),("crypto",("revx",))):
+                rows=[r for r in data["holdings"] if (r["kind"]!="cash" if group=="holdings" else origins is None or r.get("origin") in origins)]
                 for c in CURRENCIES:
                     values=[r["values"].get(c) for r in rows]
                     if None not in values:
@@ -275,7 +280,7 @@ class Valuations:
             return db.execute("INSERT OR IGNORE INTO observations VALUES (?,?,?)",(bucket,at.isoformat(),json.dumps(payload))).rowcount==1
 
     def history(self,period,currency,now,scope="revolut_x",group="all"):
-        if period not in PERIODS or currency not in CURRENCIES or group not in ("all","equity","crypto"):
+        if period not in PERIODS or currency not in CURRENCIES or group not in ("all","holdings","equity","crypto"):
             raise ValueError("Invalid period or currency")
         start=(now-timedelta(days=PERIODS[period]) if PERIODS[period] else
                now.replace(month=1,day=1,hour=0,minute=0,second=0,microsecond=0) if period=="YTD" else None)
@@ -291,9 +296,15 @@ class Valuations:
             value=p["totals"].get(currency) if group=="all" else p.get("parts",{}).get(group,{}).get(currency)
             extra=p.get("extra",{}).get(group+":"+currency)
             if extra:
-                series[extra["quality"]].append({"t":at,"v":extra["value"],"missing":extra["missing"],"sources":extra["sources"]})
+                point={"t":at,"v":extra["value"],"missing":extra["missing"],"sources":extra["sources"]}
+                if group=="holdings" and extra["quality"]=="estimated":
+                    point.update(basis=p.get("holdings_cost",{}).get(currency),basis_estimated=p.get("holdings_cost_estimated",{}).get(currency,False))
+                series[extra["quality"]].append(point)
             if value is not None:
-                points.append({"t":at,"v":value,"balance_as_of":p["balance_as_of"]})
+                point={"t":at,"v":value,"balance_as_of":p["balance_as_of"]}
+                if group=="holdings":
+                    point.update(basis=p.get("holdings_cost",{}).get(currency),basis_estimated=p.get("holdings_cost_estimated",{}).get(currency,False))
+                points.append(point)
         count=len(points)
         if count>800:
             last=points[-1]

@@ -81,6 +81,24 @@ class ResourceTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.rows[0]["url"],"/other.js")
 
 class CombinedTest(unittest.TestCase):
+    def test_holdings_history_marks_estimates_and_avoids_partial_cost_curve(self):
+        data=dash([balance("BTC","1"),balance("SEK","50")],[],NOW)
+        coin=next(r for r in data["holdings"] if r["kind"]=="crypto")
+        coin["fallback"]={"SEK":{"kind":"last","source":"test","value":"110","at":NOW.isoformat()}}
+        data["performance_summary"]["SEK"].update(scope_complete=True,holdings_cost="100",holdings_cost_estimated=False)
+        data["totals"]["SEK"]["indicative_subtotal"]="160"
+        with TemporaryDirectory() as tmp:
+            v=Valuations(tmp);self.assertTrue(v.record(data))
+            h=v.history("ALL","SEK",NOW,"revolut_x","holdings")
+            self.assertEqual(h["points"],[])
+            self.assertEqual((h["series"]["estimated"][0]["v"],h["series"]["estimated"][0]["basis"]),("110","100"))
+            later=dict(data,valuation_as_of=(NOW+timedelta(minutes=15)).isoformat())
+            later["holdings"]=[{**coin,"fallback":{}},next(r for r in data["holdings"] if r["kind"]=="cash")]
+            # With no priced security there is no invented partial holdings point.
+            self.assertTrue(v.record(later))
+            h=v.history("ALL","SEK",NOW+timedelta(minutes=15),"revolut_x","holdings")
+            self.assertEqual(h["series"]["partial"],[])
+
     def test_imported_separate_equity_and_cash(self):
         journal={"accounts":[{"id":"pp:one","name":"Equity USD"}],"assets":[
             {"id":"pp:security","name":"Example","symbol":"TEST","kind":"equity","market_id":"equity:XNAS:TEST"},
@@ -92,6 +110,7 @@ class CombinedTest(unittest.TestCase):
         self.assertEqual(Decimal(data["totals"]["SEK"]["value"]),Decimal("250"))
         self.assertEqual(len(data["holdings"]),3)
         self.assertEqual({r["origin"] for r in data["holdings"]},{"pp","revx"})
+        data["performance_summary"]["SEK"].update(scope_complete=True,holdings_cost="180",holdings_cost_estimated=True)
         with TemporaryDirectory() as tmp:
             v=Valuations(tmp)
             self.assertTrue(v.record(data))
@@ -99,13 +118,25 @@ class CombinedTest(unittest.TestCase):
             self.assertEqual(len(v.history("ALL","SEK",NOW,"combined")["points"]),1)
             self.assertEqual(v.history("ALL","SEK",NOW,"combined","equity")["points"][0]["v"],"150")
             self.assertEqual(v.history("ALL","SEK",NOW,"combined","crypto")["points"][0]["v"],"100")
+            h=v.history("ALL","SEK",NOW,"combined","holdings")["points"][0]
+            self.assertEqual((h["v"],h["basis"],h["basis_estimated"]),("200","180",True))
+            from copy import deepcopy
+            later=deepcopy(data)
+            later["valuation_as_of"]=(NOW+timedelta(minutes=15)).isoformat()
+            cash=next(r for r in later["holdings"] if r["kind"]=="cash")
+            cash["values"]["SEK"]="100"
+            self.assertTrue(v.record(later))
+            series=v.history("ALL","SEK",NOW+timedelta(minutes=15),"combined","holdings")["points"]
+            self.assertEqual([x["v"] for x in series],["200","200"])
+            self.assertEqual([x["basis"] for x in series],["180","180"])
             import sqlite3, json
             with sqlite3.connect(v.path) as db:
-                at,raw=db.execute("SELECT at,payload FROM observations").fetchone()
-                payload=json.loads(raw); payload.pop("parts")
-                db.execute("UPDATE observations SET payload=?",(json.dumps(payload),))
-            self.assertEqual(len(v.history("ALL","SEK",NOW,"combined")["points"]),1)
+                for at,raw in db.execute("SELECT at,payload FROM observations").fetchall():
+                    payload=json.loads(raw); payload.pop("parts")
+                    db.execute("UPDATE observations SET payload=? WHERE at=?",(json.dumps(payload),at))
+            self.assertEqual(len(v.history("ALL","SEK",NOW,"combined")["points"]),2)
             self.assertEqual(v.history("ALL","SEK",NOW,"combined","equity")["points"],[])
+            self.assertEqual(v.history("ALL","SEK",NOW,"combined","holdings")["points"],[])
             with self.assertRaises(ValueError):
                 v.history("ALL","SEK",NOW,"combined","unknown")
 

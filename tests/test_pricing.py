@@ -68,6 +68,22 @@ class PricingTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("estimated_unrealized",case(scope=False))
         self.assertNotIn("estimated_unrealized",case(missing_basis=True))
 
+    def test_holdings_value_and_return_exclude_cash(self):
+        data={"totals":{c:{"priced_count":2,"priced_subtotal":"160"} for c in ("SEK","USD")},
+              "performance_summary":{c:{"scope_complete":True,"holdings_cost":"100","holdings_cost_estimated":False,
+                                         "net_invested":None,"cash_flow_complete":False} for c in ("SEK","USD")},
+              "holdings":[{"kind":"equity","values":{"SEK":"110","USD":"110"},"fallback":{}},
+                          {"kind":"cash","values":{"SEK":"50","USD":"50"},"fallback":{}}],
+              "balances_available":True,"balances_stale":False}
+        summarize(data)
+        self.assertEqual(Decimal(data["totals"]["SEK"]["holdings_value"]),Decimal("110"))
+        self.assertEqual(Decimal(data["performance_summary"]["SEK"]["holdings_unrealized"]),Decimal("10"))
+        self.assertEqual(Decimal(data["performance_summary"]["SEK"]["holdings_unrealized_pct"]),Decimal("10"))
+        data["holdings"][0]["values"]["SEK"]=None
+        summarize(data)
+        self.assertIsNone(data["totals"]["SEK"]["holdings_value"])
+        self.assertNotIn("holdings_unrealized",data["performance_summary"]["SEK"])
+
     def setUp(self):
         tmp=TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

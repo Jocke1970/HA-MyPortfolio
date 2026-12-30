@@ -55,6 +55,8 @@ def summary(journal,balances,status,inbox,rows,totals,evidence,now):
                        "net_flow_count":count,"flow_count":len(flows),
                        "unrealized_holdings":str(unrealized) if pnl_complete else None,
                        "basis_count":len(known_basis),"security_count":len(securities),
+                       "holdings_cost":str(sum((Decimal(b["invested"]) for b in known_basis),Decimal(0))) if securities and len(known_basis)==len(securities) else None,
+                       "holdings_cost_estimated":any(b.get("market_fx") for b in known_basis),
                        "total_result":str(total) if total is not None else None,
                        "total_result_pct":str(total/net*100) if total is not None and net>0 else None,
                        "market_fx":estimated or any(b.get("market_fx") for b in known),

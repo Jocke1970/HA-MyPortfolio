@@ -19,17 +19,17 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  const holding={...row,key,values:{SEK:null},prices:{SEK:null},allocation:{SEK:null},quote_status:"missing",
    rule:{},fallback:{SEK:{kind:"last",value:"101",unit_price:"101000",price:"101000",currency:"SEK",at:when,source:"<bad>"}}};
  const model={...data,holdings:[holding],totals:{SEK:{complete:false,holding_count:1,priced_count:0,fallback_count:1,estimated_value:"101"}},
-   performance_summary:{SEK:{estimated_result:"1",estimated_pct:"1",estimated_unrealized:"1"}}};
+   performance_summary:{SEK:{estimated_result:"1",estimated_pct:"1",estimated_unrealized:"1",holdings_unrealized:"1",holdings_unrealized_pct:"1"}}};
  let saved=null;
  alt._hass={user:{is_admin:true},callApi:async(method,url,body)=>{
    if(method==="POST"){saved=body;return {saved:true};}
-   return url.includes("view=dashboard")?model:{points:[],series:{estimated:[{t:when,v:"101"}],partial:[]}};
+   return url.includes("view=dashboard")?model:{group:"holdings",points:[],series:{estimated:[{t:when,v:"101"}],partial:[]}};
  }};
  await alt._load();await alt._loadHistory();
  const clickPrice=act=>alt._click({target:{closest:()=>({dataset:{act,value:key}})}});
  clickPrice("coverage");clickPrice("holding");clickPrice("priceedit");
  assert.match(alt.shadowRoot.innerHTML,/Uppskattat portföljvärde/);
- assert.match(alt.shadowRoot.innerHTML,/Uppskattat resultat/);
+ assert.match(alt.shadowRoot.innerHTML,/Orealiserad avkastning/);
  assert.match(alt.shadowRoot.innerHTML,/Senast känd/);
  assert.match(alt.shadowRoot.innerHTML,/Uppskattade/);
  assert.doesNotMatch(alt.shadowRoot.innerHTML,/<bad>/);
@@ -43,11 +43,9 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.equal(saved.data.key,key);
  await card._load();
  assert.match(card.shadowRoot.innerHTML,/100,00/);
- assert.match(card.shadowRoot.innerHTML,/Aktier &amp; fonder inkl. kontanter/);
- card._click({target:{closest:()=>({dataset:{act:"historygroup",value:"equity"}})}});
- assert.equal(card._historyGroup,"equity");
- assert(calls.some(x=>x[1].includes("group=equity")));
- card._historyGroup="all";
+ assert.match(card.shadowRoot.innerHTML,/Innehavens utveckling/);
+ assert.equal(card._historyGroup,"holdings");
+ assert(calls.some(x=>x[1].includes("group=holdings")));
  assert.match(card.shadowRoot.innerHTML,/&lt;script&gt;unsafe&lt;\/script&gt;/);
  assert.doesNotMatch(card.shadowRoot.innerHTML,/<script>unsafe/);
  assert.match(card.shadowRoot.innerHTML,/BUY/);
@@ -132,10 +130,17 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  card._currency="SEK";
  assert.match(card._money(1486.925932,"equity"),/1[\s\u00a0]486,93/);
  card._currency="USD";
- card._data.performance_summary={USD:{net_invested:"100",unrealized_holdings:"10",total_result:"12",total_result_pct:"12",net_market_fx:true,unrealized_market_fx:false,market_fx:true,basis_count:1,security_count:1,net_flow_count:1,flow_count:1,cash_flow_complete:true}};
+ card._data.performance_summary={USD:{holdings_cost:"100",holdings_unrealized:"12",holdings_unrealized_pct:"12",scope_complete:true,market_fx:true,basis_count:1,security_count:1,net_flow_count:1,flow_count:1,cash_flow_complete:true}};
+ card._data.totals.USD.holdings_value="112";
+ card._history={group:"holdings",currency:"USD",period:card._period,points:[],series:{estimated:[{t:"2026-01-01T10:00:00Z",v:"110",basis:"100"},{t:"2026-01-01T10:15:00Z",v:"112",basis:"100"}]}};
  card._data.missing_external_flows=[{key:"fake",at:"2026-01-01T00:00:00Z",amount:"100",kind:"deposit"}];
  card._importsOpen=true;card._importTab="flows";card._flowOpen=true;card._render();
- assert.match(card.shadowRoot.innerHTML,/Totalt resultat/);
+ assert.match(card.shadowRoot.innerHTML,/Orealiserad avkastning/);
+ assert.match(card.shadowRoot.innerHTML,/data-portfolio-basis="true"/);
+ const portfolioHistory=card._history;
+ card._history={...portfolioHistory,series:{estimated:[{t:"2026-01-01T10:00:00Z",v:"110",basis:"100"},{t:"2026-01-01T10:15:00Z",v:"112",basis:null}]}};
+ card._render();assert.doesNotMatch(card.shadowRoot.innerHTML,/data-portfolio-basis="true"/);
+ card._history=portfolioHistory;card._render();
  assert.match(card.shadowRoot.innerHTML,/class="gain">[^<]+\(\+12 %\)/);
  assert.match(card.shadowRoot.innerHTML,/Historisk referenskurs/);
  assert.match(card.shadowRoot.innerHTML,/data-act="flowconfirm"[^>]+disabled/);

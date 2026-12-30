@@ -216,7 +216,22 @@ def summarize(data):
     for c in CURRENCIES:
         t = data["totals"][c]
         perf = data["performance_summary"][c]
+        for field in ("holdings_unrealized","holdings_unrealized_pct","holdings_unrealized_estimated"):
+            perf.pop(field,None)
         rows = data["holdings"]
+        investments=[r for r in rows if r["kind"]!="cash"]
+        actual=[r["values"].get(c) for r in investments]
+        fallback=[r.get("fallback",{}).get(c) for r in investments]
+        amounts=[v if v is not None else (f or {}).get("value") for v,f in zip(actual,fallback)]
+        holdings_known=bool(investments) and None not in amounts and data["balances_available"] and not data["balances_stale"]
+        t["holdings_value"]=decimal_string(sum((Decimal(v) for v in amounts),Decimal(0))) if holdings_known else None
+        t["holdings_estimated"]=bool(holdings_known and any(v is None for v in actual))
+        cost=number(perf.get("holdings_cost"))
+        if holdings_known and cost is not None and perf.get("scope_complete"):
+            pnl=Decimal(t["holdings_value"])-cost
+            perf["holdings_unrealized"]=decimal_string(pnl)
+            perf["holdings_unrealized_pct"]=decimal_string(pnl*100/cost) if cost>0 else None
+            perf["holdings_unrealized_estimated"]=bool(t["holdings_estimated"] or perf.get("holdings_cost_estimated"))
         supplement = [r["fallback"][c] for r in rows if c in r.get("fallback",{})]
         count = t["priced_count"] + len(supplement)
         t["fallback_count"] = len(supplement)
