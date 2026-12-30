@@ -50,6 +50,37 @@ def market_states(hass):
             and (state := hass.states.get(e.entity_id)) is not None]
 
 
+async def preferred_quotes(hass, now, journal):
+    """Use MarketInsights' local Easy Stock readings when available."""
+    try:
+        from custom_components.market_insights.myportfolio_crypto_quotes import preferred_crypto_quotes
+        result = preferred_crypto_quotes(hass, now)
+    except (ImportError, AttributeError, OSError, KeyError, TypeError, ValueError):
+        result = {}
+    try:
+        from custom_components.market_insights.myportfolio_sources_api import async_source_snapshot
+        ids = {a.get('market_id') for a in (journal or {}).get('assets', [])
+               if a.get('kind') == 'equity' and isinstance(a.get('market_id'), str)
+               and a['market_id'].startswith('equity:')}
+        for instrument in ids:
+            data, status = await async_source_snapshot(hass, instrument)
+            if status != 200 or data.get('instrument_id') != instrument or data.get('status') != 'available':
+                continue
+            at = time_at(data.get('source_updated_at'))
+            price = number(data.get('price'))
+            if (data.get('identity_status') != 'user_confirmed_unverified'
+                    or data.get('timestamp_kind') != 'ha_state_update_not_trade_time'
+                    or data.get('currency') not in CURRENCIES or at is None
+                    or not timedelta(0) <= now-at <= timedelta(minutes=45)
+                    or price is None or not Decimal('1e-18') <= price < Decimal('1e20')):
+                continue
+            result[instrument] = {'status':'observed', 'price':str(price), 'currency':data['currency'],
+                                  'source':'easy_stock', 'observed_at':at.isoformat(), 'session':'unknown'}
+    except (ImportError, AttributeError, OSError, KeyError, TypeError, ValueError):
+        pass
+    return result
+
+
 def quote(states, instrument, now):
     candidates = [s for _,s in states if s.attributes.get("instrument_id") == instrument]
     q = select_quote(candidates, instrument, now)
@@ -136,10 +167,11 @@ def score(states, instrument, now):
     return result
 
 
-def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=None, evidence=None):
+def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=None, evidence=None, preferred=None):
     rows = []
     journal = journal or {}
     evidence=evidence or {}
+    preferred = preferred or {}
     basis = positions(journal, now, evidence)
     inbox = dict(inbox or {})
     inbox["booked_revx_purchases"] = sum(e["source"]=="revolut_x" and e["scope"]=="revx:book" and e["kind"]=="buy" for e in journal.get("events",[]))
@@ -156,7 +188,7 @@ def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=
                 name, q = symbol, {"status":"cash"}
             elif symbol in COINS:
                 name,instrument = COINS[symbol]
-                q = quote(states,instrument,now)
+                q = preferred.get(instrument) or quote(states,instrument,now)
             else:
                 name,q = symbol,{"status":"unmapped"}
             prices, values, fx = {},{},{}
@@ -189,7 +221,7 @@ def build_dashboard(balances, status, states, now, inbox, ledger_count, journal=
             if units is None or units == 0:
                 continue
             symbol,kind,instrument = a["symbol"],a["kind"],a.get("market_id")
-            q = quote(states,instrument,now) if instrument else {"status":"cash" if kind=="cash" else "unmapped"}
+            q = (preferred.get(instrument) or quote(states,instrument,now)) if instrument else {"status":"cash" if kind=="cash" else "unmapped"}
             prices,values,fx={},{},{}
             for target in CURRENCIES:
                 p, fx[target] = holding_price(states,q,kind,symbol,target,now)

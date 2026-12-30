@@ -82,8 +82,10 @@ class PortfolioView(HomeAssistantView):
                 now=datetime.now(timezone.utc)
                 evidence=await hass.async_add_executor_job(runtime.historical_fx.collect,count,mi_path(hass),now)
                 states = market_states(hass)
+                from .dashboard import preferred_quotes
+                preferred = await preferred_quotes(hass,now,count)
                 data = build_dashboard(runtime.revx.balances, runtime.revx.status(), states,
-                                       now, inbox, count["event_count"], count,evidence)
+                                       now, inbox, count["event_count"], count,evidence,preferred)
                 await enrich(hass, runtime.valuations, data, states, now)
                 data["frontend_status"] = runtime.frontend_status
                 if view == "dashboard_status":

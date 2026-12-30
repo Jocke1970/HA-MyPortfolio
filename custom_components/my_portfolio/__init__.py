@@ -113,7 +113,10 @@ async def async_setup_entry(hass, entry):
             now = datetime.now(timezone.utc)
             journal = await hass.async_add_executor_job(ledger.snapshot)
             states = market_states(hass)
-            data = build_dashboard(revx.balances, revx.status(), states, now, {}, journal["event_count"], journal)
+            from .dashboard import preferred_quotes
+            preferred = await preferred_quotes(hass,now,journal)
+            data = build_dashboard(revx.balances, revx.status(), states, now, {}, journal["event_count"], journal,
+                                   preferred=preferred)
             await enrich(hass, valuations, data, states, now)
             await hass.async_add_executor_job(valuations.record, data)
         except (OSError, sqlite3.Error, ValueError, ArithmeticError):

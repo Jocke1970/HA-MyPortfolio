@@ -19,6 +19,16 @@ def dash(b, states, now=NOW, stale=False):
     return build_dashboard(b,{"balance_stale":stale,"last_balance_success":NOW.isoformat()}, states, now,{},0)
 
 class DashboardTest(unittest.TestCase):
+    def test_easy_stock_preferred_quote_and_existing_fallback(self):
+        states=[state("crypto:bitcoin","100","SEK",price_usd="10"),state("fx:USD:SEK","10","SEK")]
+        preferred={"crypto:bitcoin":{"status":"observed","price":"20","currency":"USD",
+                   "source":"easy_stock","observed_at":NOW.isoformat(),"session":"unknown"}}
+        d=build_dashboard([balance("BTC","1")],{"balance_stale":False},states,NOW,{},0,preferred=preferred)
+        self.assertEqual(d["holdings"][0]["values"]["USD"],"20")
+        self.assertEqual(d["holdings"][0]["values"]["SEK"],"200")
+        self.assertEqual(d["holdings"][0]["quote_source"],"easy_stock")
+        self.assertEqual(dash([balance("BTC","1")],states)["holdings"][0]["values"]["USD"],"10")
+
     def test_exact_native_currency_and_usd_price(self):
         b=[balance("BTC","0.1"),balance("SEK","10","8")]
         states=[state("crypto:bitcoin","100","SEK",price_usd="10"),state("fx:USD:SEK","10","SEK")]
