@@ -19,6 +19,26 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(csvCard._csvPanel(),/Totalt debiterat USD/);
  csvCard._revxCsvTotal="48.05";csvCard._revxCsvPlan={funding:"800",converted_sek:"740",converted_usd:"70",charged_usd:"48.05",quantity:"1",symbol:"SOL",approx_sek_cost:"508",new_count:3,duplicate_count:0};
  assert.match(csvCard._csvPanel(),/Bokför granskad import/);
+ const summaryCard=new Card();summaryCard.setConfig({language:"sv"});
+ const grouped=[
+   {origin:"revstock",account:"Revolut aktier",kind:"equity",values:{SEK:"100",USD:"10"},cost_basis:{currencies:{SEK:{invested:"80"},USD:{invested:"8"}}}},
+   {origin:"revx",account:"Revolut X",kind:"crypto",values:{SEK:"200",USD:"20"},cost_basis:{currencies:{SEK:{invested:"220"},USD:{invested:"22"}}}},
+   {origin:"revx",account:"Revolut X",kind:"cash",available:"2",prices:{SEK:"10",USD:"1"},values:{SEK:"20",USD:"2"}},
+   {origin:"nordnet",account:"Nordnet ISK",kind:"equity",values:{SEK:"300",USD:"30"},cost_basis:{currencies:{SEK:{invested:"250"},USD:{invested:"25"}}}},
+   {origin:"nordnet",account:"Nordnet ISK",kind:"cash",available:"50",prices:{SEK:"1",USD:"0.1"},values:{SEK:"50",USD:"5"}}
+ ];
+ const summary=()=>summaryCard._brokerSummary(grouped,{balances_available:true,balances_stale:false});
+ let g=summary();assert.match(g,/<b>Revolut<\/b>/);assert.match(g,/<b>Nordnet<\/b>/);assert.match(g,/<span>Fonder<\/span><b>0,00/);
+ assert.match(g,/<span>Kontanter · Revolut X<\/span><b>20,00/);assert.match(g,/<span>Kontanter · Nordnet ISK<\/span><b>50,00/);
+ assert.match(g,/<span>Summa inkl. tillgängliga kontanter<\/span><b>320,00/);assert.match(g,/<span>Summa inkl. tillgängliga kontanter<\/span><b>350,00/);
+ assert.match(g,/<span>Aktier<\/span><b>100,00[^<]*<\/b><small class="gain">\+ 20,00/);
+ assert.match(g,/<span>Krypto<\/span><b>200,00[^<]*<\/b><small class="loss">−20,00/);
+ grouped[1].values.SEK=null;grouped[1].fallback={SEK:{value:"190"}};g=summary();assert.match(g,/<span>Krypto<\/span><b>≈ 190,00/);
+ grouped[1].fallback={};g=summary();assert.match(g,/<span>Krypto<\/span><b>—/);
+ summaryCard._currency="USD";g=summary();assert.match(g,/<span>Kontanter · Revolut X<\/span><b>2,00/);
+ g=summaryCard._brokerSummary(grouped,{balances_available:true,balances_stale:true});assert.match(g,/<span>Krypto<\/span><b>—/);assert.match(g,/<span>Kontanter · Revolut X<\/span><b>—/);
+ summaryCard._currency="SEK";grouped.push({origin:"nordnet",account:"Nordnet ISK 2",kind:"equity",values:{SEK:"40"},cost_basis:{currencies:{SEK:{invested:"35"}}}});
+ g=summary();assert.match(g,/<span>↳ Nordnet ISK<\/span><b>300,00/);assert.match(g,/<span>↳ Nordnet ISK 2<\/span><b>40,00/);
  const alt=new Card();alt.setConfig({language:"sv"});
  const key="revx:BTC", when="2026-01-01T00:00:00Z";
  const holding={...row,key,values:{SEK:null},prices:{SEK:null},allocation:{SEK:null},quote_status:"missing",
@@ -31,6 +51,7 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
    return url.includes("view=dashboard")?model:{group:"holdings",points:[],series:{estimated:[{t:when,v:"101"}],partial:[]}};
  }};
  await alt._load();await alt._loadHistory();
+ alt._click({target:{closest:()=>({dataset:{act:"portfoliohistory"}})}});
  const clickPrice=act=>alt._click({target:{closest:()=>({dataset:{act,value:key}})}});
  clickPrice("coverage");clickPrice("holding");clickPrice("priceedit");
  assert.match(alt.shadowRoot.innerHTML,/Uppskattat portföljvärde/);
@@ -47,6 +68,10 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.equal(saved.data.sensor,"sensor.btc");
  assert.equal(saved.data.key,key);
  await card._load();
+ assert.match(card.shadowRoot.innerHTML,/data-act="portfoliohistory" aria-expanded="false"/);
+ card._click({target:{closest:()=>({dataset:{act:"portfoliohistory"}})}});
+ assert.match(card.shadowRoot.innerHTML,/data-act="portfoliohistory" aria-expanded="true"/);
+ card._render();assert.match(card.shadowRoot.innerHTML,/data-act="portfoliohistory" aria-expanded="true"/);
  assert.match(card.shadowRoot.innerHTML,/100,00/);
  assert.match(card.shadowRoot.innerHTML,/Innehavens utveckling/);
  assert.equal(card._historyGroup,"holdings");
@@ -139,7 +164,7 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  card._data.totals.USD.holdings_value="112";
  card._history={group:"holdings",currency:"USD",period:card._period,points:[],series:{estimated:[{t:"2026-01-01T10:00:00Z",v:"110",basis:"100"},{t:"2026-01-01T10:15:00Z",v:"112",basis:"100"}]}};
  card._data.missing_external_flows=[{key:"fake",at:"2026-01-01T00:00:00Z",amount:"100",kind:"deposit"}];
- card._importsOpen=true;card._importTab="flows";card._flowOpen=true;card._render();
+ card._importsOpen=true;card._importTab="flows";card._flowOpen=true;card._showPortfolioHistory=true;card._render();
  assert.match(card.shadowRoot.innerHTML,/Orealiserad avkastning/);
  assert.match(card.shadowRoot.innerHTML,/data-portfolio-basis="true"/);
  const portfolioHistory=card._history;
@@ -392,10 +417,10 @@ card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([m
  assert.match(byAccount._accountBadge(confirmed),/kontots ursprung PP/);
  assert.equal(byAccount._accountGroup({...aLegacy,account:"Revolut USD"}),"legacy");
  byAccount._click({target:{closest:()=>({dataset:{act:"accountfilter",value:"nordnet"}})}});accHtml=byAccount.shadowRoot.innerHTML;
- assert.match(accHtml,/Innehav · 1/);assert.match(accHtml,/Nordnet · …1234/);assert.doesNotMatch(accHtml,/Old broker label/);
+ assert.match(accHtml,/Innehav · 1/);assert.match(accHtml,/<span>Nordnet · …1234<\/span>/);assert.doesNotMatch(accHtml,/<span>Old broker label<\/span>/);
  assert.match(accHtml,/Sammanfattningen visar hela portföljen/);assert.match(accHtml,/400,00/);
  byAccount._click({target:{closest:()=>({dataset:{act:"accountfilter",value:"legacy"}})}});accHtml=byAccount.shadowRoot.innerHTML;
- assert.match(accHtml,/Old broker label/);assert.doesNotMatch(accHtml,/Nordnet · …1234/);
+ assert.match(accHtml,/<span>Old broker label<\/span>/);assert.doesNotMatch(accHtml,/<span>Nordnet · …1234<\/span>/);
  assert.doesNotMatch(byAccount._accountBadge(aLegacy),/revolut.svg|nordnet.webp/);
  const dangerous={...aNord,account:"<script>bad</script>"};assert.doesNotMatch(byAccount._accountBadge(dangerous),/<script>/);
  // A broker FX write failure retains the files for a safe reviewed retry.
