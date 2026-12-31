@@ -12,6 +12,8 @@ from .reconciliation import compare_balances
 from .revolut_inbox import fee_diagnostics
 from .dashboard import build_dashboard, market_states
 from .revx_import import preview as revx_import_preview
+from .revx_csv import preview as revx_csv_preview
+from .revx_csv import import_purchase as revx_csv_order
 from .historical_fx import mi_path
 from .revolut_csv import preview as csv_preview
 from .yahoo_export import preview as yahoo_preview, csv_text as yahoo_csv
@@ -151,6 +153,20 @@ class PortfolioView(HomeAssistantView):
                 raise InvalidJournal("Expected action and data")
             if request.content_length > 524288:
                 raise InvalidJournal("Expected bounded JSON request")
+            if body["action"] == "revx_csv_preview":
+                d = body["data"]
+                if not isinstance(d, dict) or set(d) != {"files", "timezone"}:
+                    raise InvalidJournal("Invalid Revolut X statement request")
+                result = await hass.async_add_executor_job(revx_csv_preview, d["files"], d["timezone"])
+                return self._response(result)
+            if body["action"] in ("revx_csv_order_preview", "revx_csv_order_commit"):
+                d = body["data"]
+                commit = body["action"].endswith("_commit")
+                expected = {"files", "timezone", "total"} | ({"preview_token", "reviewed"} if commit else set())
+                if not isinstance(d, dict) or set(d) != expected or (commit and (d.get("reviewed") is not True or not isinstance(d.get("preview_token"), str))):
+                    raise InvalidJournal("Invalid Revolut X purchase review")
+                result = await hass.async_add_executor_job(revx_csv_order, ledger, d["files"], d["timezone"], runtime.revx.balances, runtime.revx.status(), d["total"], d.get("preview_token"), d.get("reviewed", False))
+                return self._response(result)
             if body["action"] == "legacy_compare":
                 d=body["data"]
                 if not isinstance(d,dict) or set(d)!={"files","broker","timezone"}:

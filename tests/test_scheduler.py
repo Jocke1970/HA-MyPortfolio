@@ -75,7 +75,7 @@ class SchedulerTest(unittest.IsolatedAsyncioTestCase):
                 patch("custom_components.my_portfolio.frontend.async_register_frontend", frontend):
             hass = SimpleNamespace(config=SimpleNamespace(path=lambda _: tmp), data={},
                                    http=SimpleNamespace(register_view=lambda _: None),
-                                   config_entries=SimpleNamespace(async_forward_entry_setups=platforms),
+                                   config_entries=SimpleNamespace(async_forward_entry_setups=platforms, async_entries=lambda domain: []),
                                    async_add_executor_job=executor)
             entry = SimpleNamespace(options={"revx_enabled": True}, async_create_background_task=background,
                                     async_on_unload=lambda _: None, add_update_listener=lambda _: None)

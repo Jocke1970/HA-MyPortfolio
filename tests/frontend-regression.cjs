@@ -14,6 +14,11 @@ const data={totals:{SEK:{complete:true,value:"100",cash:"0",priced_count:1,holdi
 let calls=[];
 card._hass={user:{is_admin:true},callApi:async(method,path,body)=>{calls.push([method,path,body]);return path.includes("view=dashboard")?data:{points:[{t:"2026-01-01T00:00:00Z",v:"100"},{t:"2026-01-01T00:15:00Z",v:"101"}]};}};
 (async()=>{
+ const csvCard=new Card();csvCard.setConfig({language:"sv"});csvCard._csvOpen=true;
+ csvCard._csvPreview={read_only:true,rows:[{at:"2026-01-01T00:00:00Z",symbol:"SOL",type:"Buy - Revolut X",quantity:"1",value:{amount:"48",currency:"USD"},fee:{amount:"0.05",currency:"USD"}}]};
+ assert.match(csvCard._csvPanel(),/Totalt debiterat USD/);
+ csvCard._revxCsvTotal="48.05";csvCard._revxCsvPlan={funding:"800",converted_sek:"740",converted_usd:"70",charged_usd:"48.05",quantity:"1",symbol:"SOL",approx_sek_cost:"508",new_count:3,duplicate_count:0};
+ assert.match(csvCard._csvPanel(),/Bokför granskad import/);
  const alt=new Card();alt.setConfig({language:"sv"});
  const key="revx:BTC", when="2026-01-01T00:00:00Z";
  const holding={...row,key,values:{SEK:null},prices:{SEK:null},allocation:{SEK:null},quote_status:"missing",

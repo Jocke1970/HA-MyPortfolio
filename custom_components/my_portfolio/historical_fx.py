@@ -41,7 +41,7 @@ def eligible(event, asset):
     # PP cash deposit timestamps are date-only/manual records, NOT bank-time proof.
     if event["source"] in ("portfolio_performance","revolut_trading_csv") and event["kind"] not in ("buy","sell"):
         return False
-    return event["source"] in ("portfolio_performance","revolut_x","revolut_trading_csv") and asset in ("cash:SEK","cash:USD")
+    return event["source"] in ("portfolio_performance","revolut_x","revolut_x_csv","revolut_trading_csv") and asset in ("cash:SEK","cash:USD")
 
 
 def prior_quote(db, at):
@@ -116,7 +116,7 @@ class HistoricalFX:
                         at=datetime.fromisoformat(e["at"])
                         if at<=now:
                             q=prior_quote(src,at)
-                            if not q and e["source"]=="revolut_x":
+                            if not q and e["source"] in ("revolut_x", "revolut_x_csv"):
                                 q=later_quote(src,at,now)
                             if q:
                                 new[k]=q

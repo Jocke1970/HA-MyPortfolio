@@ -58,7 +58,7 @@ async def async_setup_entry(hass, entry):
     from .revolut_inbox import Inbox
     from .dashboard import Valuations, build_dashboard, market_states
     from .frontend import async_register_frontend
-    from .historical_fx import HistoricalFX
+    from .historical_fx import HistoricalFX, mi_path
     from datetime import datetime, timezone
     import logging
     from .providers.revolut_x import Client, load_credentials
@@ -111,12 +111,14 @@ async def async_setup_entry(hass, entry):
     async def record_valuation():
         try:
             now = datetime.now(timezone.utc)
-            journal = await hass.async_add_executor_job(ledger.snapshot)
+            journal = await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
             states = market_states(hass)
             from .dashboard import preferred_quotes
             preferred = await preferred_quotes(hass,now,journal)
-            data = build_dashboard(revx.balances, revx.status(), states, now, {}, journal["event_count"], journal,
-                                   preferred=preferred)
+            evidence = await hass.async_add_executor_job(historical_fx.collect,journal,mi_path(hass),now)
+            inbox_summary = await hass.async_add_executor_job(inbox.summary)
+            data = build_dashboard(revx.balances, revx.status(), states, now, inbox_summary, journal["event_count"], journal,
+                                   evidence=evidence,preferred=preferred)
             await enrich(hass, valuations, data, states, now)
             await hass.async_add_executor_job(valuations.record, data)
         except (OSError, sqlite3.Error, ValueError, ArithmeticError):

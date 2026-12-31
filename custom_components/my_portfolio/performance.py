@@ -14,12 +14,25 @@ def summary(journal,balances,status,inbox,rows,totals,evidence,now):
     broker={b["currency"]:Decimal(b["total"]) for b in balances or [] if Decimal(b["total"])!=0}
     booked={assets[b["asset"]]["symbol"]:Decimal(b["amount"]) for b in journal.get("balances",[])
             if b["account"]=="revx:book" and b["asset"] in assets and Decimal(b["amount"])!=0}
+    # Revolut X order fills can be supplied by reviewed CSV even where the
+    # transaction endpoint reports only the earlier direct purchases.
+    csv_events=[e for e in events if e.get("source")=="revolut_x_csv" and e.get("scope")=="revx:book"]
+    csv_groups={}
+    for e in csv_events:
+        ref,sep,suffix=e.get("external_id","").rpartition(":")
+        csv_groups.setdefault(ref,[]).append((suffix,e.get("kind")))
+    csv_ok=all(sorted(group)==[("buy","buy"),("exchange","fx"),("funding","deposit")] for group in csv_groups.values())
+    direct_count=inbox.get("booked_revx_purchases")
+    inbox_count=inbox.get("unique_transactions")
+    # CSV order IDs are not supplied by this statement. An extra API observation
+    # cannot safely be assumed to be the same order merely from its count.
+    counts_ok=(direct_count is not None and inbox_count==direct_count)
     revx_ok=(balances is not None and not status.get("balance_stale",True) and not status.get("history_stale",True)
               and status.get("history_complete") is True and status.get("detail_complete") is True
-              and broker==booked and "revx:book" in accounts and inbox.get("booked_revx_purchases")==inbox.get("unique_transactions")
+              and broker==booked and "revx:book" in accounts and csv_ok and counts_ok
               and inbox.get("references_with_revisions")==0)
     # First supported ledger scope: isolated external cash funding/trading only.
-    valid=revx_ok and bool(events) and all(e["kind"] in ("buy","sell","deposit","withdrawal")
+    valid=revx_ok and bool(events) and all((e["kind"] in ("buy","sell","deposit","withdrawal") or e["kind"]=="fx" and e.get("source")=="revolut_x_csv")
             and all(p["account"] in accounts for p in e["postings"]) and datetime.fromisoformat(e["at"])<=now
             for e in events)
     # Current PP quantities reflect imported records rather than live brokerage.
