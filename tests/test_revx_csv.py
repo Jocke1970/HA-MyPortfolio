@@ -7,6 +7,9 @@ from custom_components.my_portfolio.dashboard import build_dashboard
 from custom_components.my_portfolio.ledger import InvalidJournal
 from custom_components.my_portfolio.ledger import Ledger
 from custom_components.my_portfolio.revx_csv import preview, import_purchase
+from custom_components.my_portfolio.revx_reconcile import match_observations
+from custom_components.my_portfolio.revolut_inbox import Inbox
+import copy
 
 X = '''Symbol,Type,Quantity,Price,Value,Fees,Date
 SEK,Other,,,800.00 SEK,0.00 SEK,"15 Dec 2026, 12:00:00"
@@ -64,11 +67,56 @@ class StatementPreviewTest(unittest.TestCase):
             status={'balance_stale':False,'history_stale':False,'history_complete':True,'detail_complete':True}
             inbox={'unique_transactions':1,'references_with_revisions':0}
             dashboard=build_dashboard(balances,status,[],datetime(2026,12,16,tzinfo=timezone.utc),inbox,journal['event_count'],journal)
-            self.assertTrue(dashboard['performance_summary']['SEK']['scope_complete'])
-            self.assertEqual(Decimal(dashboard['performance_summary']['SEK']['net_invested']),Decimal('900'))
+            self.assertFalse(dashboard['performance_summary']['SEK']['scope_complete'])
             inbox['unique_transactions']=2
             dashboard=build_dashboard(balances,status,[],datetime(2026,12,16,tzinfo=timezone.utc),inbox,journal['event_count'],journal)
             self.assertFalse(dashboard['performance_summary']['SEK']['scope_complete'])
+            events={e['kind']:e for e in journal['events'] if e['source']=='revolut_x_csv'}
+            def observed(ref,kind,source,dest,order,fee=None):
+                at=int(datetime.fromisoformat(events[kind]['at']).timestamp()*1000)+223
+                d={'type':'receive' if kind=='deposit' else 'buy','status':'completed','processed_date':at,
+                   'source':source,'destination':dest,'order_id_present':order}
+                return {'reference':ref,'detail':copy.deepcopy(d),'list':copy.deepcopy(d)}
+            def leg(account,currency,amount,fee=None):
+                return {'account_type':account,'currency':currency,'amount':amount,
+                        'fee':fee,'fee_currency':currency if fee is not None else None}
+            observations=[{'reference':'old'},
+                observed('funding','deposit',leg('revolut','SEK','800.00','0.00'),leg('revolut_x','SEK','800.00'),False),
+                observed('exchange','fx',leg('revolut_x','SEK','740.00','0.00'),leg('revolut_x','USD','70.00'),False),
+                observed('purchase','buy',leg('revolut_x','USD','48.05','0.05'),leg('revolut_x','SOL','0.8'),True)]
+            self.assertTrue(match_observations(journal,observations))
+            listing_diff=copy.deepcopy(observations);listing_diff[-1]['list']['source']=None
+            self.assertTrue(match_observations(journal,listing_diff))
+            inbox_store=Inbox(tmp)
+            inbox_store.save('history',{'rows':observations},'now')
+            reconciled=inbox_store.summary(journal)
+            self.assertTrue(reconciled['csv_observations_match'])
+            self.assertEqual(ledger.snapshot()['event_count'],journal['event_count'])
+            dashboard=build_dashboard(balances,status,[],datetime(2026,12,16,tzinfo=timezone.utc),reconciled,journal['event_count'],journal)
+            self.assertTrue(dashboard['performance_summary']['SEK']['scope_complete'])
+            self.assertEqual(Decimal(dashboard['performance_summary']['SEK']['net_invested']),Decimal('900'))
+            changed=copy.deepcopy(observations);changed[-1]['detail']['source']['amount']='48.06'
+            self.assertFalse(match_observations(journal,changed))
+            changed=copy.deepcopy(observations);changed[-1]['detail']['processed_date']+=120000
+            self.assertFalse(match_observations(journal,changed))
+            changed=copy.deepcopy(observations);changed.append({**copy.deepcopy(observations[-1]),'reference':'duplicate'})
+            self.assertFalse(match_observations(journal,changed))
+            changed=copy.deepcopy(observations);changed[-1]['detail']['source']['fee']='0.06'
+            self.assertFalse(match_observations(journal,changed))
+            changed=copy.deepcopy(observations);changed[-1]['detail']['order_id_present']=False
+            self.assertFalse(match_observations(journal,changed))
+            changed=copy.deepcopy(observations);changed[-1]['detail']['source']['account_type']='revolut'
+            self.assertFalse(match_observations(journal,changed))
+            changed=copy.deepcopy(observations);changed[-1]['detail']=None
+            self.assertFalse(match_observations(journal,changed))
+            duplicate_journal=copy.deepcopy(journal);duplicate_journal['events'].append(copy.deepcopy(events['buy']))
+            self.assertFalse(match_observations(duplicate_journal,observations))
+            changed=copy.deepcopy(observations);changed[0]['reference']='unknown'
+            self.assertFalse(match_observations(journal,changed))
+            changed=copy.deepcopy(observations[-1]);changed['detail']['source']['fee']='0.06'
+            inbox_store.save('history',{'rows':[changed]},'later')
+            self.assertEqual(inbox_store.summary(journal)['references_with_revisions'],1)
+            self.assertNotIn('csv_observations_match',inbox_store.summary(journal))
             with self.assertRaises(InvalidJournal): run('49.00')
             with self.assertRaises(InvalidJournal):
                 import_purchase(ledger,[X,B],'Europe/Stockholm',balances,{'balance_stale':True},'48.05')

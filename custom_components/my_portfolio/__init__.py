@@ -116,7 +116,7 @@ async def async_setup_entry(hass, entry):
             from .dashboard import preferred_quotes
             preferred = await preferred_quotes(hass,now,journal)
             evidence = await hass.async_add_executor_job(historical_fx.collect,journal,mi_path(hass),now)
-            inbox_summary = await hass.async_add_executor_job(inbox.summary)
+            inbox_summary = await hass.async_add_executor_job(inbox.summary,journal)
             data = build_dashboard(revx.balances, revx.status(), states, now, inbox_summary, journal["event_count"], journal,
                                    evidence=evidence,preferred=preferred)
             await enrich(hass, valuations, data, states, now)

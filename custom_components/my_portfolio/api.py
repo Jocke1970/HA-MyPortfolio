@@ -80,7 +80,7 @@ class PortfolioView(HomeAssistantView):
                 data = runtime.revx.status()
             elif view in ("dashboard", "dashboard_status"):
                 count = await hass.async_add_executor_job(lambda: ledger.snapshot(include_events=True))
-                inbox = await hass.async_add_executor_job(runtime.revx.inbox.summary)
+                inbox = await hass.async_add_executor_job(runtime.revx.inbox.summary,count)
                 now=datetime.now(timezone.utc)
                 evidence=await hass.async_add_executor_job(runtime.historical_fx.collect,count,mi_path(hass),now)
                 states = market_states(hass)

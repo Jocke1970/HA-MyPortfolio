@@ -36,14 +36,22 @@ class Inbox:
             return {kind: {"data": json.loads(payload), "at": at}
                     for kind, payload, at in db.execute("SELECT kind,payload,observed_at FROM snapshots")}
 
-    def summary(self):
+    def summary(self, journal=None):
         # Multiple observations of a reference are evidence revisions, not extra trades.
-        with closing(self.connect()) as db:
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN")
             count, versions, conflicts = db.execute(
                 "SELECT COUNT(*), COALESCE(SUM(n),0), COALESCE(SUM(n>1),0) FROM (SELECT COUNT(*) n FROM evidence GROUP BY reference)"
             ).fetchone()
-        return {"unique_transactions": count, "evidence_versions": versions,
+            observations = None
+            if journal and any(e.get("source")=="revolut_x_csv" for e in journal.get("events", [])) and not conflicts and count<=5000:
+                observations = [json.loads(payload) for (payload,) in db.execute("SELECT payload FROM evidence")]
+        result = {"unique_transactions": count, "evidence_versions": versions,
                 "references_with_revisions": conflicts, "journal_booking": "blocked_pending_verification"}
+        if observations is not None:
+            from .revx_reconcile import match_observations
+            result["csv_observations_match"] = match_observations(journal, observations)
+        return result
 
     def booking_summary(self):
         # Private internal set, derived in one consistent read. Never included in status API.

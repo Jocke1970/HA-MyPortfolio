@@ -24,9 +24,10 @@ def summary(journal,balances,status,inbox,rows,totals,evidence,now):
     csv_ok=all(sorted(group)==[("buy","buy"),("exchange","fx"),("funding","deposit")] for group in csv_groups.values())
     direct_count=inbox.get("booked_revx_purchases")
     inbox_count=inbox.get("unique_transactions")
-    # CSV order IDs are not supplied by this statement. An extra API observation
-    # cannot safely be assumed to be the same order merely from its count.
-    counts_ok=(direct_count is not None and inbox_count==direct_count)
+    # CSV order IDs are not supplied by this statement, so matching on counts
+    # alone cannot establish that the API observations are the same events.
+    counts_ok=(inbox.get("csv_observations_match") is True if csv_groups
+               else direct_count is not None and inbox_count==direct_count)
     revx_ok=(balances is not None and not status.get("balance_stale",True) and not status.get("history_stale",True)
               and status.get("history_complete") is True and status.get("detail_complete") is True
               and broker==booked and "revx:book" in accounts and csv_ok and counts_ok
