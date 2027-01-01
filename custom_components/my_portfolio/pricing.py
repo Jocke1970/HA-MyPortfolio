@@ -227,11 +227,14 @@ def summarize(data):
         t["holdings_value"]=decimal_string(sum((Decimal(v) for v in amounts),Decimal(0))) if holdings_known else None
         t["holdings_estimated"]=bool(holdings_known and any(v is None for v in actual))
         cost=number(perf.get("holdings_cost"))
-        if holdings_known and cost is not None and perf.get("scope_complete"):
+        # A complete holdings valuation and cost basis can still be displayed
+        # while account-level transaction reconciliation is pending. Keep the
+        # result explicitly estimated and leave reconciliation status intact.
+        if holdings_known and cost is not None:
             pnl=Decimal(t["holdings_value"])-cost
             perf["holdings_unrealized"]=decimal_string(pnl)
             perf["holdings_unrealized_pct"]=decimal_string(pnl*100/cost) if cost>0 else None
-            perf["holdings_unrealized_estimated"]=bool(t["holdings_estimated"] or perf.get("holdings_cost_estimated"))
+            perf["holdings_unrealized_estimated"]=bool(t["holdings_estimated"] or perf.get("holdings_cost_estimated") or not perf.get("scope_complete"))
         supplement = [r["fallback"][c] for r in rows if c in r.get("fallback",{})]
         count = t["priced_count"] + len(supplement)
         t["fallback_count"] = len(supplement)

@@ -79,7 +79,21 @@ class PricingTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(Decimal(data["totals"]["SEK"]["holdings_value"]),Decimal("110"))
         self.assertEqual(Decimal(data["performance_summary"]["SEK"]["holdings_unrealized"]),Decimal("10"))
         self.assertEqual(Decimal(data["performance_summary"]["SEK"]["holdings_unrealized_pct"]),Decimal("10"))
+        data["performance_summary"]["SEK"]["scope_complete"]=False
+        summarize(data)
+        self.assertEqual(Decimal(data["performance_summary"]["SEK"]["holdings_unrealized"]),Decimal("10"))
+        self.assertTrue(data["performance_summary"]["SEK"]["holdings_unrealized_estimated"])
+        self.assertFalse(data["performance_summary"]["SEK"]["scope_complete"])
+        data["balances_stale"]=True
+        summarize(data)
+        self.assertNotIn("holdings_unrealized",data["performance_summary"]["SEK"])
+        data["balances_stale"]=False
         data["holdings"][0]["values"]["SEK"]=None
+        data["holdings"][0]["fallback"]["SEK"]={"value":"112","unrealized":"12"}
+        summarize(data)
+        self.assertEqual(Decimal(data["performance_summary"]["SEK"]["holdings_unrealized"]),Decimal("12"))
+        self.assertTrue(data["performance_summary"]["SEK"]["holdings_unrealized_estimated"])
+        data["holdings"][0]["fallback"].clear()
         summarize(data)
         self.assertIsNone(data["totals"]["SEK"]["holdings_value"])
         self.assertNotIn("holdings_unrealized",data["performance_summary"]["SEK"])
